@@ -4,8 +4,6 @@ import android.content.Context
 import android.widget.Toast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import au.com.shiftyjelly.pocketcasts.models.entity.SavedQuote
-import au.com.shiftyjelly.pocketcasts.models.entity.VocabularyItem
 import au.com.shiftyjelly.pocketcasts.repositories.learning.LearningManager
 import au.com.shiftyjelly.pocketcasts.repositories.learning.ReviewGrade
 import dagger.hilt.android.lifecycle.HiltViewModel

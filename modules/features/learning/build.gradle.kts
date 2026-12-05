@@ -18,6 +18,8 @@ dependencies {
     ksp(libs.dagger.hilt.compiler)
     ksp(libs.hilt.compiler)
 
+    api(libs.dagger.hilt.android)
+
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.activity)
     implementation(libs.compose.material)
@@ -28,7 +30,9 @@ dependencies {
     implementation(libs.compose.material.icons.core)
     implementation(libs.coroutines.core)
     implementation(libs.fragment.ktx)
+    implementation(libs.hilt.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.lifecycle.viewmodel.compose)
 
     implementation(projects.modules.services.compose)
     implementation(projects.modules.services.images)
