@@ -74,7 +74,8 @@ project.apply {
         set("targetSdkVersionWear", 36)
         set("targetSdkVersionAutomotive", 35)
         set("targetSdkVersionTv", 36)
-        set("compileSdkVersion", 37)
+        // Allow CI to override with an SDK available on public runners (default stays 37).
+        set("compileSdkVersion", (project.findProperty("compileSdkVersionOverride") as String?)?.toIntOrNull() ?: 37)
         set("testInstrumentationRunner", "androidx.test.runner.AndroidJUnitRunner")
 
         // App Signing

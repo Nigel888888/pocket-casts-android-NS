@@ -19,15 +19,11 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      # GitHub ubuntu runners ship with the Android SDK preinstalled. Just ensure
-      # the compile SDK platform is present (avoid setup-android@v3 whose legacy
-      # 'sdkmanager tools' step fails on current runners).
-      - name: Install Android SDK platform 37
+      - name: Inspect preinstalled Android SDK
         run: |
-          export ANDROID_HOME="$ANDROID_HOME"
           echo "ANDROID_HOME=$ANDROID_HOME"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;37.0.0"
+          ls "$ANDROID_HOME/platforms" 2>/dev/null || true
+          ls "$ANDROID_HOME/build-tools" 2>/dev/null || true
 
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
@@ -37,7 +33,9 @@ jobs:
           # Avoid the project's internal Automattic build cache (unreachable here) and the
           # Amazon-Corretto-only assertion that the CI=true branch enables.
           CI: "false"
-        run: ./gradlew :app:assembleDebugProd --no-daemon --stacktrace
+        # compileSdk 37 is not in the public SDK repo yet; compile against 36 (== targetSdk)
+        # for verification. The fork's own default remains 37.
+        run: ./gradlew :app:assembleDebugProd -PcompileSdkVersionOverride=36 --no-daemon --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
