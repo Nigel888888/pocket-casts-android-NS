@@ -1,9 +1,7 @@
 package au.com.shiftyjelly.pocketcasts.learning.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,11 +43,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.learning.LearningTab
 import au.com.shiftyjelly.pocketcasts.learning.LearningViewModel
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
@@ -278,7 +274,7 @@ private fun WordDetail(uuid: String, viewModel: LearningViewModel, busy: Boolean
         }
         if (item == null) {
             Text(stringResource(LR.string.learning_not_found))
-            return
+            return@Column
         }
         Text(item.word, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
@@ -329,7 +325,7 @@ private fun QuoteDetail(uuid: String, viewModel: LearningViewModel, busy: Boolea
         }
         if (item == null) {
             Text(stringResource(LR.string.learning_not_found))
-            return
+            return@Column
         }
         Text(item.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(12.dp))
@@ -429,12 +425,4 @@ private fun ExportDialog(text: String, onDismiss: () -> Unit) {
             }
         },
     )
-}
-
-@Preview
-@Composable
-private fun LearningScreenPreview() {
-    AppTheme {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colors.background))
-    }
 }

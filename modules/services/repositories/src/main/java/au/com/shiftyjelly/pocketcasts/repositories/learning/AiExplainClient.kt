@@ -110,7 +110,7 @@ class AiExplainClient @Inject constructor(
             if (!resp.isSuccessful) {
                 throw IOException("AI request failed: HTTP ${resp.code} ${resp.message}")
             }
-            resp.body?.string().orEmpty()
+            resp.body.string()
         }
         val parsed = responseAdapter.fromJson(response)
             ?: throw IOException("Empty AI response")
