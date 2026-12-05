@@ -9,6 +9,7 @@ plugins {
 android {
     namespace = "au.com.shiftyjelly.pocketcasts.learning"
     buildFeatures {
+        buildConfig = true
         compose = true
         viewBinding = false
     }
