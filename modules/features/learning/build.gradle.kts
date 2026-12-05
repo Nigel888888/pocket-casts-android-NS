@@ -29,6 +29,7 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material.icons.core)
+    implementation(libs.compose.material.icons.extended)
     implementation(libs.coroutines.core)
     implementation(libs.fragment.ktx)
     implementation(libs.hilt.lifecycle.viewmodel.compose)
