@@ -169,6 +169,7 @@ fun PlayerShelf(
             val episode = playerViewModel.episode as? PodcastEpisode ?: return@PlayerShelfContent
             shelfSharedViewModel.onEpisodeChatClick(podcast, episode, shelfItemsState.isEpisodeChatAvailable, ShelfItemSource.Shelf)
         },
+        onLearningClick = shelfSharedViewModel::onLearningClick,
         showBookmarkTooltip = shelfItemsState.showBookmarkTooltip,
         showBookmarkOverflowTooltip = shelfItemsState.showBookmarkOverflowTooltip,
         onBookmarkTooltipDismiss = { shelfSharedViewModel.dismissBookmarkTooltip() },
@@ -200,6 +201,7 @@ private fun PlayerShelfContent(
     onVideoToggleClick: () -> Unit,
     onAddToPlaylistClick: () -> Unit,
     onEpisodeChatClick: () -> Unit,
+    onLearningClick: () -> Unit = {},
     onMoreClick: () -> Unit,
     modifier: Modifier = Modifier,
     showBookmarkTooltip: Boolean = false,
@@ -316,6 +318,10 @@ private fun PlayerShelfContent(
                 )
             }
         }
+        LearningButton(
+            playerColors = playerColors,
+            onClick = onLearningClick,
+        )
         Box {
             MoreButton(
                 playerColors = playerColors,
@@ -598,6 +604,20 @@ private fun DownloadButton(
         Icon(
             painterResource(id = downloadIcon),
             contentDescription = contentDescription,
+            tint = playerColors.contrast03,
+        )
+    }
+}
+
+@Composable
+private fun LearningButton(
+    playerColors: PlayerColors,
+    onClick: () -> Unit,
+) {
+    IconButton(onClick = onClick) {
+        Icon(
+            painterResource(id = IR.drawable.ic_book_open),
+            contentDescription = stringResource(LR.string.learning_shelf_title),
             tint = playerColors.contrast03,
         )
     }

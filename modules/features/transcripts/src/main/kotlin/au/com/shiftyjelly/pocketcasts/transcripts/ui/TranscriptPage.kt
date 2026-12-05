@@ -76,6 +76,8 @@ fun TranscriptPage(
     isBackHandlerEnabled: Boolean = true,
     toolbarTrailingContent: (@Composable (ToolbarColors) -> Unit)? = null,
     onHighlightText: (() -> Unit)? = null,
+    onSaveWordText: ((String) -> Unit)? = null,
+    onSaveQuoteText: ((String) -> Unit)? = null,
 ) {
     val theme = rememberTranscriptTheme()
     val listState = rememberLazyListState()
@@ -190,6 +192,8 @@ fun TranscriptPage(
                     onEntryClick = tapToSeekHandler,
                     onHighlightText = onHighlightText,
                     onBookmarkText = onBookmarkText,
+                    onSaveWordText = onSaveWordText,
+                    onSaveQuoteText = onSaveQuoteText,
                     modifier = Modifier
                         .padding(top = 16.dp)
                         .padding(transcriptPadding),
@@ -275,6 +279,10 @@ private fun TranscriptMessageEffect(viewModel: TranscriptViewModel?) {
     val context = LocalContext.current
     val tapToSeekUnavailableMessage = stringResource(LR.string.transcript_tap_to_seek_streaming_unavailable)
     val bookmarkFailedMessage = stringResource(LR.string.bookmark_create_failed)
+    val wordSavedMessage = stringResource(LR.string.learning_word_saved)
+    val quoteSavedMessage = stringResource(LR.string.learning_quote_saved)
+    val alreadySavedMessage = stringResource(LR.string.learning_already_saved)
+    val learningFailedMessage = stringResource(LR.string.learning_save_failed)
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
             when (message) {
@@ -284,6 +292,22 @@ private fun TranscriptMessageEffect(viewModel: TranscriptViewModel?) {
 
                 TranscriptMessage.BookmarkFailed -> {
                     Toast.makeText(context, bookmarkFailedMessage, Toast.LENGTH_SHORT).show()
+                }
+
+                TranscriptMessage.WordSaved -> {
+                    Toast.makeText(context, wordSavedMessage, Toast.LENGTH_SHORT).show()
+                }
+
+                TranscriptMessage.QuoteSaved -> {
+                    Toast.makeText(context, quoteSavedMessage, Toast.LENGTH_SHORT).show()
+                }
+
+                TranscriptMessage.AlreadySaved -> {
+                    Toast.makeText(context, alreadySavedMessage, Toast.LENGTH_SHORT).show()
+                }
+
+                TranscriptMessage.LearningFailed -> {
+                    Toast.makeText(context, learningFailedMessage, Toast.LENGTH_SHORT).show()
                 }
 
                 is TranscriptMessage.OpenBookmarkEditor -> {
@@ -308,6 +332,8 @@ private fun TranscriptContent(
     theme: TranscriptTheme,
     onClickReload: () -> Unit,
     onHighlightText: (() -> Unit)?,
+    onSaveWordText: ((String) -> Unit)? = null,
+    onSaveQuoteText: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
     highlightState: HighlightState = HighlightState(),
     onEntryClick: ((TranscriptEntry, Int) -> Unit)? = null,
@@ -333,6 +359,8 @@ private fun TranscriptContent(
                     theme = theme,
                     onHighlightText = onHighlightText,
                     onBookmarkText = onBookmarkText,
+                    onSaveWordText = onSaveWordText,
+                    onSaveQuoteText = onSaveQuoteText,
                     modifier = modifier,
                 )
             }

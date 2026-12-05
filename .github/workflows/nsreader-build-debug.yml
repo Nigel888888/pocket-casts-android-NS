@@ -1,0 +1,45 @@
+name: NSReader Learning Build
+
+# Manual build for the NSReader learning-tools fork. Compiles the debugProd APK
+# (which uses the tracked google-services files, no secrets required) and uploads it.
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build debugProd APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK platform 37 and build tools
+        run: |
+          sdkmanager "platforms;android-37" "build-tools;37.0.0"
+          yes | sdkmanager --licenses || true
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      - name: Build debugProd APK
+        env:
+          # Avoid the project's internal Automattic build cache (unreachable here) and the
+          # Amazon-Corretto-only assertion that the CI=true branch enables.
+          CI: "false"
+        run: ./gradlew :app:assembleDebugProd --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nsreader-learning-debugProd
+          path: app/build/outputs/apk/debugProd/*.apk
+          if-no-files-found: error

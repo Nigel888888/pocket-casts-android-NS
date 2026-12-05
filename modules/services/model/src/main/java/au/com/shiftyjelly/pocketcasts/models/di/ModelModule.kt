@@ -14,7 +14,9 @@ import au.com.shiftyjelly.pocketcasts.models.db.dao.ExternalDataDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.PlaybackStatsDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.PlaylistDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.PodcastDao
+import au.com.shiftyjelly.pocketcasts.models.db.dao.SavedQuoteDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.TranscriptDao
+import au.com.shiftyjelly.pocketcasts.models.db.dao.VocabularyDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.UpNextDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.UpNextHistoryDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.UserCategoryVisitsDao
@@ -93,6 +95,12 @@ object ModelModule {
 
     @Provides
     fun provideAlternateEnclosureDao(database: AppDatabase): AlternateEnclosureDao = database.alternateEnclosureDao()
+
+    @Provides
+    fun provideVocabularyDao(database: AppDatabase): VocabularyDao = database.vocabularyDao()
+
+    @Provides
+    fun provideSavedQuoteDao(database: AppDatabase): SavedQuoteDao = database.savedQuoteDao()
 }
 
 @Qualifier

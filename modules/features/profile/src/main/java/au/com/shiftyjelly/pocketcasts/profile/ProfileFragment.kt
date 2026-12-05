@@ -164,6 +164,9 @@ class ProfileFragment :
             onCloseUpgradeProfileClick = {
                 profileViewModel.closeUpgradeProfile(SourceView.PROFILE)
             },
+            onLearningClick = {
+                fragmentHostListener.addFragment(au.com.shiftyjelly.pocketcasts.learning.LearningFragment.newInstance())
+            },
             modifier = Modifier.fillMaxSize(),
         )
     }

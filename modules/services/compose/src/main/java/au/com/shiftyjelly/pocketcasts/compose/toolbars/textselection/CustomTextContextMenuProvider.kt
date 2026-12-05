@@ -57,12 +57,16 @@ fun ProvideTextSelectionToolbar(
     onHighlightText: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onBookmarkText: ((String) -> Unit)? = null,
+    onSaveWordText: ((String) -> Unit)? = null,
+    onSaveQuoteText: ((String) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val view = LocalView.current
     val clipboard = LocalClipboard.current
     val latestOnTextHighlighted = rememberUpdatedState(onHighlightText)
     val latestOnBookmarkText = rememberUpdatedState(onBookmarkText)
+    val latestOnSaveWordText = rememberUpdatedState(onSaveWordText)
+    val latestOnSaveQuoteText = rememberUpdatedState(onSaveQuoteText)
 
     // onGloballyPositioned may fire with the same LayoutCoordinates containing different positioning
     // data, so always trigger read observation when this is set.
@@ -76,6 +80,8 @@ fun ProvideTextSelectionToolbar(
             coordinatesProvider = { coordinates },
             onTextHighlighted = { latestOnTextHighlighted.value?.invoke() },
             onBookmarkText = { latestOnBookmarkText.value?.invoke(it) },
+            onSaveWordText = { latestOnSaveWordText.value?.invoke(it) },
+            onSaveQuoteText = { latestOnSaveQuoteText.value?.invoke(it) },
         )
     }
 
@@ -107,6 +113,8 @@ internal class CustomTextContextMenuProvider(
     private val coordinatesProvider: () -> LayoutCoordinates?,
     private val onTextHighlighted: (() -> Unit)?,
     private val onBookmarkText: ((String) -> Unit)? = null,
+    private val onSaveWordText: ((String) -> Unit)? = null,
+    private val onSaveQuoteText: ((String) -> Unit)? = null,
 ) : TextContextMenuProvider {
     private val textHighlightReporter = TextHighlightReporter(onTextHighlighted)
 
@@ -161,6 +169,8 @@ internal class CustomTextContextMenuProvider(
         when (item) {
             CustomMenuItemOption.Share -> shareText(copySelectedText(data, session))
             CustomMenuItemOption.Bookmark -> onBookmarkText?.invoke(copySelectedText(data, session))
+            CustomMenuItemOption.SaveWord -> onSaveWordText?.invoke(copySelectedText(data, session))
+            CustomMenuItemOption.SaveQuote -> onSaveQuoteText?.invoke(copySelectedText(data, session))
         }
     }
 

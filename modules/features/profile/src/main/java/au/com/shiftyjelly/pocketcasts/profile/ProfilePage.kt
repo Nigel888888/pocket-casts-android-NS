@@ -89,6 +89,7 @@ internal fun ProfilePage(
     onRefreshClick: () -> Unit,
     onUpgradeProfileClick: () -> Unit,
     onCloseUpgradeProfileClick: () -> Unit,
+    onLearningClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
 ) {
@@ -103,6 +104,7 @@ internal fun ProfilePage(
                 state = state.referralsState,
                 onSendReferralsClick = onSendReferralsClick,
                 onSettingsClick = onSettingsClick,
+                onLearningClick = onLearningClick,
                 isWhatsNewVisible = state.isWhatsNewVisible,
                 hasWhatsNewDot = state.hasWhatsNewDot,
                 onWhatsNewClick = onWhatsNewClick,
@@ -269,6 +271,7 @@ private fun Toolbar(
     state: ReferralsViewModel.UiState,
     onSendReferralsClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    onLearningClick: () -> Unit,
     isWhatsNewVisible: Boolean,
     hasWhatsNewDot: Boolean,
     onWhatsNewClick: () -> Unit,
@@ -296,6 +299,15 @@ private fun Toolbar(
             WhatsNewButton(
                 hasDot = hasWhatsNewDot,
                 onClick = onWhatsNewClick,
+            )
+        }
+        IconButton(
+            onClick = onLearningClick,
+        ) {
+            Icon(
+                painter = painterResource(IR.drawable.ic_book_open),
+                contentDescription = stringResource(LR.string.learning_shelf_title),
+                tint = MaterialTheme.theme.colors.secondaryIcon01,
             )
         }
         IconButton(

@@ -3096,4 +3096,34 @@
     <string name="device_approve_expired_message">Please go back to your device to generate a new one.</string>
     <string name="device_approve_error_title">Device approval failed</string>
     <string name="device_approve_error_message">Please try again later.</string>
+
+    <!-- NSReader learning tools: vocabulary & quote collection -->
+    <string name="learning_title">My Learning</string>
+    <string name="learning_words">Words</string>
+    <string name="learning_quotes">Quotes</string>
+    <string name="learning_review">Review</string>
+    <string name="learning_save_word">Save word</string>
+    <string name="learning_save_quote">Save quote</string>
+    <string name="learning_word_saved">Word saved</string>
+    <string name="learning_quote_saved">Quote saved</string>
+    <string name="learning_already_saved">Already saved</string>
+    <string name="learning_save_failed">Could not save</string>
+    <string name="learning_export_anki">Anki</string>
+    <string name="learning_export_plain">Export</string>
+    <string name="learning_export_result">Exported text</string>
+    <string name="learning_word_detail">Word</string>
+    <string name="learning_quote_detail">Quote</string>
+    <string name="learning_not_found">Not found</string>
+    <string name="learning_ai_explain">AI Explain</string>
+    <string name="learning_ai_settings">AI Explanation Settings</string>
+    <string name="learning_ai_settings_hint">Use any OpenAI-compatible endpoint such as DeepSeek. The key is stored only on this device and is never uploaded.</string>
+    <string name="learning_save">Save</string>
+    <string name="learning_close">Close</string>
+    <string name="learning_again">Again</string>
+    <string name="learning_hard">Hard</string>
+    <string name="learning_good">Good</string>
+    <string name="learning_easy">Easy</string>
+    <string name="learning_due_today">Due today: %1$d</string>
+    <string name="learning_start_review">Start review</string>
+    <string name="learning_shelf_title">Learning</string>
 </resources>

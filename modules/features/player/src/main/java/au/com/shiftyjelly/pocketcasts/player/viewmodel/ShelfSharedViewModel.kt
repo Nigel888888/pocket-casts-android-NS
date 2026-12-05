@@ -305,6 +305,10 @@ class ShelfSharedViewModel @Inject constructor(
         _isTranscriptOpen.value = true
     }
 
+    fun onLearningClick() {
+        viewModelScope.launch { _navigationState.emit(NavigationState.ShowLearningTools) }
+    }
+
     fun closeTranscript() {
         _isTranscriptOpen.value = false
     }
@@ -603,6 +607,7 @@ class ShelfSharedViewModel @Inject constructor(
         ) : NavigationState
 
         data object ShowMoreActions : NavigationState
+        data object ShowLearningTools : NavigationState
         data object ShowStreamingWarningDialog : NavigationState
         data object ShowAddBookmark : NavigationState
         data class StartUpsellFlow(val source: OnboardingUpgradeSource) : NavigationState

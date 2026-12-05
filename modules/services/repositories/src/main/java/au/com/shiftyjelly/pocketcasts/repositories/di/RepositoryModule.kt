@@ -20,6 +20,8 @@ import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
 import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManagerImpl
 import au.com.shiftyjelly.pocketcasts.repositories.chat.ChatManager
 import au.com.shiftyjelly.pocketcasts.repositories.chat.ChatManagerImpl
+import au.com.shiftyjelly.pocketcasts.repositories.learning.LearningManager
+import au.com.shiftyjelly.pocketcasts.repositories.learning.LearningManagerImpl
 import au.com.shiftyjelly.pocketcasts.repositories.chromecast.CastManager
 import au.com.shiftyjelly.pocketcasts.repositories.chromecast.CastManagerImpl
 import au.com.shiftyjelly.pocketcasts.repositories.download.DownloadManager
@@ -164,6 +166,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun providesChatManager(chatManagerImpl: ChatManagerImpl): ChatManager
+
+    @Binds
+    @Singleton
+    abstract fun providesLearningManager(learningManagerImpl: LearningManagerImpl): LearningManager
 
     @Binds
     @Singleton

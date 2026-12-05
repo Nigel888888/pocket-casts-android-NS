@@ -17,6 +17,8 @@ import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
 import au.com.shiftyjelly.pocketcasts.repositories.chat.ChatManager
 import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.ChapterSeekResult
 import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.FingerprintTimingManager
+import au.com.shiftyjelly.pocketcasts.repositories.learning.LearningManager
+import au.com.shiftyjelly.pocketcasts.repositories.learning.SaveResult
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.transcript.BookmarkTranscript
@@ -77,6 +79,7 @@ class TranscriptViewModel @AssistedInject constructor(
     private val eventHorizon: EventHorizon,
     private val sharingClient: TranscriptSharingClient,
     private val bookmarkManager: BookmarkManager,
+    private val learningManager: LearningManager,
     private val chatManager: ChatManager,
     val fingerprintTimingManager: FingerprintTimingManager,
     val playbackManager: PlaybackManager,
@@ -480,6 +483,60 @@ class TranscriptViewModel @AssistedInject constructor(
         }
     }
 
+    /**
+     * Save selected transcript text to the vocabulary book. The whole selected line is used as
+     * the example sentence so the word is learned in context.
+     */
+    fun saveWordFromSelection(selectedText: String) {
+        val uuid = episodeUuid ?: return
+        viewModelScope.launch {
+            val episode = episodeManager.findByUuid(uuid)
+            val trimmed = selectedText.trim()
+            // A single word is preferred; if the user selected a whole line, take the first token.
+            val word = if (trimmed.isEmpty()) {
+                return@launch
+            } else if (trimmed.any { it.isWhitespace() }) {
+                trimmed.split(Regex("\\s+")).first().trim(' ', '.', ',', '!', '?', '"', '\'')
+            } else {
+                trimmed.trim(' ', '.', ',', '!', '?', '"', '\'')
+            }
+            if (word.isEmpty()) return@launch
+            val result = learningManager.saveWord(
+                word = word,
+                sourceEpisodeUuid = uuid,
+                sourcePodcastUuid = podcastUuid.orEmpty(),
+                sourceTitle = episode?.title.orEmpty(),
+                exampleSentence = trimmed,
+            )
+            when (result) {
+                is SaveResult.Saved -> _messages.send(
+                    if (result.isNew) TranscriptMessage.WordSaved else TranscriptMessage.AlreadySaved,
+                )
+                SaveResult.Failed -> _messages.send(TranscriptMessage.LearningFailed)
+            }
+        }
+    }
+
+    /** Save selected transcript text to the good-sentence collection. */
+    fun saveQuoteFromSelection(selectedText: String) {
+        val uuid = episodeUuid ?: return
+        viewModelScope.launch {
+            val episode = episodeManager.findByUuid(uuid)
+            val result = learningManager.saveQuote(
+                text = selectedText.trim(),
+                sourceEpisodeUuid = uuid,
+                sourcePodcastUuid = podcastUuid.orEmpty(),
+                sourceTitle = episode?.title.orEmpty(),
+            )
+            when (result) {
+                is SaveResult.Saved -> _messages.send(
+                    if (result.isNew) TranscriptMessage.QuoteSaved else TranscriptMessage.AlreadySaved,
+                )
+                SaveResult.Failed -> _messages.send(TranscriptMessage.LearningFailed)
+            }
+        }
+    }
+
     private suspend fun buildBookmarkFromSelection(transcript: Transcript.Text, selectedText: String): Pair<Bookmark, Boolean>? {
         if (!transcript.isGenerated) return null
         val model = BookmarkTranscript.from(transcript)
@@ -594,6 +651,10 @@ class TranscriptViewModel @AssistedInject constructor(
 sealed interface TranscriptMessage {
     data object TapToSeekStreamingUnavailable : TranscriptMessage
     data object BookmarkFailed : TranscriptMessage
+    data object WordSaved : TranscriptMessage
+    data object QuoteSaved : TranscriptMessage
+    data object AlreadySaved : TranscriptMessage
+    data object LearningFailed : TranscriptMessage
     data class OpenBookmarkEditor(val bookmarkUuid: String, val isNewBookmark: Boolean, val fromEpisode: Boolean) : TranscriptMessage
 }
 
@@ -605,7 +666,8 @@ data class UiState(
     val syncedState: FingerprintTimingManager.State = FingerprintTimingManager.State.Idle,
     val playingEpisodeUuid: String? = null,
 ) {
-    val isPaywallVisible get() = !isPlusUser && (transcriptState as? TranscriptState.Loaded)?.transcript?.isGenerated == true
+    // NSReader: generated transcripts are available to everyone; no paywall is shown.
+    val isPaywallVisible get() = false
 
     val isTextTranscriptLoaded get() = (transcriptState as? TranscriptState.Loaded)?.transcript is Transcript.Text
 
@@ -624,9 +686,7 @@ data class UiState(
 
     // Passages only exist against the generated transcript, which needs the fingerprint mapping
     // (playing + synced) to place the bookmark on the audio.
-    val isBookmarkFromSelectionAvailable get() = isPlusUser &&
-        isGeneratedTextTranscript &&
-        isSyncedActive
+    val isBookmarkFromSelectionAvailable get() = isGeneratedTextTranscript && isSyncedActive
 
     companion object {
         val Empty = UiState(

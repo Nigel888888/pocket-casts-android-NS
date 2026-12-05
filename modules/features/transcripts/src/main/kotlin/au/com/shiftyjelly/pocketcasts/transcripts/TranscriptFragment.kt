@@ -134,6 +134,8 @@ class TranscriptFragment : BaseDialogFragment() {
                         )
                     }
                 },
+                onSaveWordText = viewModel::saveWordFromSelection,
+                onSaveQuoteText = viewModel::saveQuoteFromSelection,
                 toolbarTrailingContent = { toolbarColors ->
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

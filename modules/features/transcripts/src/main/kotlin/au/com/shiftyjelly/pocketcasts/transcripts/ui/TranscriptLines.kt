@@ -68,11 +68,19 @@ internal fun TranscriptLines(
     theme: TranscriptTheme = TranscriptTheme.default(MaterialTheme.theme.colors),
     onHighlightText: (() -> Unit)? = null,
     onBookmarkText: ((String) -> Unit)? = null,
+    onSaveWordText: ((String) -> Unit)? = null,
+    onSaveQuoteText: ((String) -> Unit)? = null,
 ) {
-    val customMenuItems = remember(onBookmarkText != null) {
+    val customMenuItems = remember(onBookmarkText != null, onSaveWordText != null, onSaveQuoteText != null) {
         buildList {
             if (onBookmarkText != null) {
                 add(CustomMenuItemOption.Bookmark)
+            }
+            if (onSaveWordText != null) {
+                add(CustomMenuItemOption.SaveWord)
+            }
+            if (onSaveQuoteText != null) {
+                add(CustomMenuItemOption.SaveQuote)
             }
             // Only show the share option on older versions of Android, as the new versions
             // have a share feature built into the copy
@@ -91,6 +99,8 @@ internal fun TranscriptLines(
             customMenuItems = customMenuItems,
             onHighlightText = onHighlightText,
             onBookmarkText = onBookmarkText,
+            onSaveWordText = onSaveWordText,
+            onSaveQuoteText = onSaveQuoteText,
         ) {
             SelectionContainer {
                 FadedLazyColumn(

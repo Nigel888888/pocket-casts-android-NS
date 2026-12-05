@@ -352,6 +352,13 @@ class PlayerHeaderFragment :
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 shelfSharedViewModel.navigationState.collect { navigationState ->
                     when (navigationState) {
+                        NavigationState.ShowLearningTools -> {
+                            (activity as? FragmentHostListener)?.closePlayer()
+                            (activity as? FragmentHostListener)?.addFragment(
+                                au.com.shiftyjelly.pocketcasts.learning.LearningFragment.newInstance(),
+                            )
+                        }
+
                         NavigationState.ShowEffectsOption -> {
                             EffectsFragment().show(parentFragmentManager, "effects")
                         }

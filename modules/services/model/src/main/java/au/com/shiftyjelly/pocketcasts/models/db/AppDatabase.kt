@@ -52,8 +52,10 @@ import au.com.shiftyjelly.pocketcasts.models.db.dao.PlaybackStatsDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.PlaylistDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.PodcastDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.PodcastRatingsDao
+import au.com.shiftyjelly.pocketcasts.models.db.dao.SavedQuoteDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.SearchHistoryDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.SuggestedFoldersDao
+import au.com.shiftyjelly.pocketcasts.models.db.dao.VocabularyDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.TranscriptDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.UpNextChangeDao
 import au.com.shiftyjelly.pocketcasts.models.db.dao.UpNextDao
@@ -77,8 +79,10 @@ import au.com.shiftyjelly.pocketcasts.models.entity.Podcast
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.PodcastRatings
 import au.com.shiftyjelly.pocketcasts.models.entity.SearchHistoryItem
+import au.com.shiftyjelly.pocketcasts.models.entity.SavedQuote
 import au.com.shiftyjelly.pocketcasts.models.entity.SuggestedFolder
 import au.com.shiftyjelly.pocketcasts.models.entity.Transcript
+import au.com.shiftyjelly.pocketcasts.models.entity.VocabularyItem
 import au.com.shiftyjelly.pocketcasts.models.entity.UpNextChange
 import au.com.shiftyjelly.pocketcasts.models.entity.UpNextEpisode
 import au.com.shiftyjelly.pocketcasts.models.entity.UpNextHistory
@@ -120,8 +124,10 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
         EpisodeChat::class,
         EpisodeChatMessage::class,
         EpisodeAlternateEnclosure::class,
+        VocabularyItem::class,
+        SavedQuote::class,
     ],
-    version = 140,
+    version = 141,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 81, to = 82, spec = AppDatabase.Companion.DeleteSilenceRemovedMigration::class),
@@ -180,6 +186,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun playbackStatsDao(): PlaybackStatsDao
     abstract fun episodeChatDao(): EpisodeChatDao
     abstract fun alternateEnclosureDao(): AlternateEnclosureDao
+    abstract fun vocabularyDao(): VocabularyDao
+    abstract fun savedQuoteDao(): SavedQuoteDao
 
     fun databaseFiles() = openHelper.readableDatabase.path?.let {
         listOf(
@@ -1542,6 +1550,29 @@ abstract class AppDatabase : RoomDatabase() {
             database.execSQL("ALTER TABLE `episode_chat_messages` ADD COLUMN `rating` TEXT")
         }
 
+        val MIGRATION_140_141 = addMigration(140, 141) { database ->
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS `vocabulary_items` (" +
+                    "`uuid` TEXT NOT NULL, `word` TEXT NOT NULL, `definition` TEXT NOT NULL, " +
+                    "`example_sentence` TEXT NOT NULL, `translation` TEXT NOT NULL, `ai_explanation` TEXT NOT NULL, " +
+                    "`source_episode_uuid` TEXT NOT NULL, `source_podcast_uuid` TEXT NOT NULL, `source_title` TEXT NOT NULL, " +
+                    "`created_at` INTEGER NOT NULL, `starred` INTEGER NOT NULL, `due_at` INTEGER NOT NULL, " +
+                    "`interval_days` INTEGER NOT NULL, `repetitions` INTEGER NOT NULL, `ease_factor` REAL NOT NULL, " +
+                    "PRIMARY KEY(`uuid`))",
+            )
+            database.execSQL("CREATE INDEX IF NOT EXISTS `vocabulary_word` ON `vocabulary_items` (`word`)")
+            database.execSQL("CREATE INDEX IF NOT EXISTS `vocabulary_created_at` ON `vocabulary_items` (`created_at`)")
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS `saved_quotes` (" +
+                    "`uuid` TEXT NOT NULL, `text` TEXT NOT NULL, `translation` TEXT NOT NULL, " +
+                    "`ai_paraphrase` TEXT NOT NULL, `ai_translation` TEXT NOT NULL, `ai_language_points` TEXT NOT NULL, " +
+                    "`source_episode_uuid` TEXT NOT NULL, `source_podcast_uuid` TEXT NOT NULL, `source_title` TEXT NOT NULL, " +
+                    "`playback_position_ms` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, `starred` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`uuid`))",
+            )
+            database.execSQL("CREATE INDEX IF NOT EXISTS `saved_quotes_created_at` ON `saved_quotes` (`created_at`)")
+        }
+
         fun addMigrations(databaseBuilder: Builder<AppDatabase>, context: Context) {
             databaseBuilder.addMigrations(
                 addMigration(1, 2) { },
@@ -1971,6 +2002,7 @@ abstract class AppDatabase : RoomDatabase() {
                 MIGRATION_137_138,
                 MIGRATION_138_139,
                 MIGRATION_139_140,
+                MIGRATION_140_141,
             )
         }
 

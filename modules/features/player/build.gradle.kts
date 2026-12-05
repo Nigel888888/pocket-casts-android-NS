@@ -40,6 +40,7 @@ dependencies {
 
     api(projects.modules.features.settings)
     api(projects.modules.features.transcripts)
+    implementation(projects.modules.features.learning)
     api(projects.modules.services.analytics)
     api(projects.modules.services.compose)
     api(projects.modules.services.coroutines)
