@@ -2,7 +2,6 @@ package au.com.shiftyjelly.pocketcasts.models.entity
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
-import androidx.room.Ignore
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.util.Date
@@ -36,7 +35,6 @@ data class SavedQuote(
 ) {
     constructor() : this(text = "")
 
-    @Ignore
     val hasAiExplanation: Boolean
         get() = aiParaphrase.isNotBlank() || aiTranslation.isNotBlank() || aiLanguagePoints.isNotBlank()
 }
