@@ -25,6 +25,19 @@ jobs:
           ls "$ANDROID_HOME/platforms" 2>/dev/null || true
           ls "$ANDROID_HOME/build-tools" 2>/dev/null || true
 
+      # Public runners ship Android 37 as android-37.0/37.1/37.2 (no plain android-37),
+      # but AGP resolves integer compileSdk=37 to platforms/android-37. Symlink the
+      # highest installed 37.x to android-37 so the project's default compileSdk works.
+      - name: Link preinstalled Android 37 platform
+        run: |
+          if [ ! -d "$ANDROID_HOME/platforms/android-37" ]; then
+            target=$(ls -d "$ANDROID_HOME"/platforms/android-37.* 2>/dev/null \
+              | grep -v -- '-ext\|beta' | sort -V | tail -1)
+            echo "Linking android-37 -> $target"
+            ln -s "$target" "$ANDROID_HOME/platforms/android-37"
+          fi
+          ls -ld "$ANDROID_HOME/platforms/android-37"
+
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
 
@@ -33,9 +46,7 @@ jobs:
           # Avoid the project's internal Automattic build cache (unreachable here) and the
           # Amazon-Corretto-only assertion that the CI=true branch enables.
           CI: "false"
-        # compileSdk 37 is not in the public SDK repo yet; compile against 36 (== targetSdk)
-        # for verification. The fork's own default remains 37.
-        run: ./gradlew :app:assembleDebugProd -PcompileSdkVersionOverride=36 --no-daemon --stacktrace
+        run: ./gradlew :app:assembleDebugProd --no-daemon --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
