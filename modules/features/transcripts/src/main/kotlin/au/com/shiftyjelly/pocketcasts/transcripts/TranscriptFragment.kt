@@ -2,6 +2,7 @@ package au.com.shiftyjelly.pocketcasts.transcripts
 
 import android.os.Bundle
 import android.os.Parcelable
+import androidx.activity.result.contract.ActivityResultContracts
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -75,6 +76,13 @@ class TranscriptFragment : BaseDialogFragment() {
     @Inject
     internal lateinit var playbackManger: PlaybackManager
 
+    // NSReader: pick a UTF-8 TSV/JSON dictionary file for local word lookup.
+    private val dictionaryPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            viewModel.importDictionary(uri)
+        }
+    }
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -136,6 +144,13 @@ class TranscriptFragment : BaseDialogFragment() {
                 },
                 onSaveWordText = viewModel::saveWordFromSelection,
                 onSaveQuoteText = viewModel::saveQuoteFromSelection,
+                onWordDoubleTap = viewModel::openWordLookup,
+                onDismissLookup = viewModel::closeWordLookup,
+                onLookupEudic = viewModel::lookupInEudic,
+                onSaveLookupWord = viewModel::saveLookupWord,
+                onSetLookupMode = viewModel::setLookupMode,
+                onImportDictionary = { dictionaryPicker.launch("*/*") },
+                onClearDictionary = viewModel::clearDictionary,
                 toolbarTrailingContent = { toolbarColors ->
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -13,6 +13,8 @@
         <package android:name="com.google.android.projection.gearhead" />
         <package android:name="com.google.android.wearable.app" />
         <package android:name="com.sec.android.automotive.drivelink" />
+        <!-- NSReader: Eudic dictionary for transcript word lookup -->
+        <package android:name="com.eusoft.eudic" />
     </queries>
 
     <application android:usesCleartextTraffic="true">

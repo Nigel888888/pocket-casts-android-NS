@@ -80,7 +80,7 @@ fun SettingsFragmentPage(
                 }
             }
 
-            if (!signInState.isSignedIn || signInState.isSignedInAsFree) {
+            if (signInState.isNoAccountOrFree) {
                 item {
                     PlusRow(onClick = {
                         OnboardingLauncher.openOnboardingFlow(

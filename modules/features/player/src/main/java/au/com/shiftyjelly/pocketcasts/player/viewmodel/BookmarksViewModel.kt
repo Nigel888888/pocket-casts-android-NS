@@ -195,8 +195,9 @@ class BookmarksViewModel
             settings.cachedSubscription.flow,
             settings.artworkConfiguration.flow,
             bookmarkSearchResults,
-        ) { bookmarks, isMultiSelecting, selectedList, subscription, artworkConfiguration, searchResults ->
-            val isPaidUser = subscription != null
+        ) { bookmarks, isMultiSelecting, selectedList, _, artworkConfiguration, searchResults ->
+            // NSReader fork: bookmarks are available to everyone; no Plus upsell.
+            val isPaidUser = true
             _uiState.value = if (!isPaidUser) {
                 UiState.Upsell(sourceView)
             } else if (bookmarks.isEmpty()) {

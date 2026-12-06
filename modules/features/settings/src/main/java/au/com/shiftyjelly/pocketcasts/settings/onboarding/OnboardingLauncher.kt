@@ -17,10 +17,22 @@ interface OnboardingLauncher {
         }
 
         fun openOnboardingFlow(activity: Activity, onboardingFlow: OnboardingFlow) {
+            // NSReader fork: suppress every paid-upgrade flow. Login and device approval still work.
+            if (onboardingFlow.isPaidUpgrade) return
             require(activity is OnboardingLauncher) {
                 "Unable to launch onboarding flow because the activity is not an ${OnboardingLauncher::class.simpleName}"
             }
             activity.openOnboardingFlow(onboardingFlow)
         }
+
+        private val OnboardingFlow.isPaidUpgrade: Boolean
+            get() = this is OnboardingFlow.Upsell ||
+                this is OnboardingFlow.UpsellSuggestedFolder ||
+                this is OnboardingFlow.PlusAccountUpgrade ||
+                this is OnboardingFlow.PlusAccountUpgradeNeedsLogin ||
+                this is OnboardingFlow.PatronAccountUpgrade ||
+                this is OnboardingFlow.AccountUpgrade ||
+                this is OnboardingFlow.AccountEncouragement ||
+                this is OnboardingFlow.Welcome
     }
 }

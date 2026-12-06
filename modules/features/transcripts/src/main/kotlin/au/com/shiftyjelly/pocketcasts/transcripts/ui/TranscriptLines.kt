@@ -2,7 +2,7 @@ package au.com.shiftyjelly.pocketcasts.transcripts.ui
 
 import android.os.Build
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,13 +22,18 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -70,6 +75,7 @@ internal fun TranscriptLines(
     onBookmarkText: ((String) -> Unit)? = null,
     onSaveWordText: ((String) -> Unit)? = null,
     onSaveQuoteText: ((String) -> Unit)? = null,
+    onWordDoubleTap: ((String) -> Unit)? = null,
 ) {
     val customMenuItems = remember(onBookmarkText != null, onSaveWordText != null, onSaveQuoteText != null) {
         buildList {
@@ -128,16 +134,15 @@ internal fun TranscriptLines(
                             searchState = searchState,
                             highlightState = highlightState,
                             theme = theme,
+                            onSeekClick = {
+                                if (onEntryClick != null && entry is TranscriptEntry.Text && entry.startTimeMs >= 0) {
+                                    onEntryClick(entry, index)
+                                }
+                            },
+                            onWordDoubleTap = onWordDoubleTap,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(entry.padding())
-                                .then(
-                                    if (onEntryClick != null && entry is TranscriptEntry.Text && entry.startTimeMs >= 0) {
-                                        Modifier.clickable { onEntryClick(entry, index) }
-                                    } else {
-                                        Modifier
-                                    },
-                                ),
+                                .padding(entry.padding()),
                         )
                     }
                     item {
@@ -184,6 +189,8 @@ private fun TranscriptLine(
     searchState: SearchState,
     highlightState: HighlightState,
     theme: TranscriptTheme,
+    onSeekClick: () -> Unit = {},
+    onWordDoubleTap: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val entryText = entry.text()
@@ -211,6 +218,17 @@ private fun TranscriptLine(
     }
     val textColor = if (isEntryHighlighted && highlightWord == null) theme.highlightText else theme.primaryText
 
+    var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val gestureModifier = Modifier.pointerInput(entryText, onSeekClick, onWordDoubleTap) {
+        detectTapGestures(
+            onTap = { onSeekClick() },
+            onDoubleTap = { position ->
+                val word = textLayoutResult?.wordAt(position, entryText)
+                if (!word.isNullOrBlank()) onWordDoubleTap?.invoke(word)
+            },
+        )
+    }
+
     Text(
         text = buildAnnotatedString {
             append(entryText)
@@ -233,8 +251,23 @@ private fun TranscriptLine(
         },
         style = entry.textStyle(),
         color = textColor,
-        modifier = modifier,
+        onTextLayout = { textLayoutResult = it },
+        modifier = modifier.then(gestureModifier),
     )
+}
+
+/** Extract the word under a tap position using Compose's text layout. */
+private fun TextLayoutResult.wordAt(position: androidx.compose.ui.geometry.Offset, text: String): String? {
+    val rawOffset = getOffsetForPosition(position)
+    if (text.isEmpty()) return null
+    val offset = rawOffset.coerceIn(0, text.length - 1)
+    // Do not treat whitespace/punctuation taps as a word.
+    if (!text[offset].isLetterOrDigit()) return null
+    var start = offset
+    var end = offset + 1
+    while (start > 0 && text[start - 1].isLetterOrDigit()) start--
+    while (end < text.length && text[end].isLetterOrDigit()) end++
+    return text.substring(start, end).takeIf { it.isNotBlank() }
 }
 
 private fun Modifier.obsureContent(): Modifier {

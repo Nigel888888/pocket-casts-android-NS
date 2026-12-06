@@ -12,15 +12,17 @@ sealed interface SignInState {
     val isSignedOut: Boolean
         get() = !isSignedIn
 
+    // NSReader fork: no Plus upsell entry points anywhere in the app.
     val isNoAccountOrFree: Boolean
-        get() = !isSignedIn || isSignedInAsFree
+        get() = false
 
     val isSignedInAsPlus: Boolean
 
     val isSignedInAsPatron: Boolean
 
+    // NSReader fork: treated as Plus so no upgrade prompts or Plus badges are shown.
     val isSignedInAsPlusOrPatron: Boolean
-        get() = isSignedInAsPlus || isSignedInAsPatron
+        get() = true
 
     val isSignedInAsPaid: Boolean
 
@@ -35,8 +37,9 @@ sealed interface SignInState {
         override val isSignedIn
             get() = true
 
+        // NSReader fork: never report as free, so no upgrade prompts are shown.
         override val isSignedInAsFree
-            get() = subscription == null
+            get() = false
 
         override val isSignedInAsPlus
             get() = subscription?.tier == SubscriptionTier.Plus

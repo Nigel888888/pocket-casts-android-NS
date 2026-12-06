@@ -17,7 +17,10 @@ import au.com.shiftyjelly.pocketcasts.repositories.bookmark.BookmarkManager
 import au.com.shiftyjelly.pocketcasts.repositories.chat.ChatManager
 import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.ChapterSeekResult
 import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.FingerprintTimingManager
+import au.com.shiftyjelly.pocketcasts.repositories.learning.DictionaryInfo
+import au.com.shiftyjelly.pocketcasts.repositories.learning.DictionaryManager
 import au.com.shiftyjelly.pocketcasts.repositories.learning.LearningManager
+import au.com.shiftyjelly.pocketcasts.repositories.learning.LookupMode
 import au.com.shiftyjelly.pocketcasts.repositories.learning.SaveResult
 import au.com.shiftyjelly.pocketcasts.repositories.playback.PlaybackManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
@@ -80,6 +83,7 @@ class TranscriptViewModel @AssistedInject constructor(
     private val sharingClient: TranscriptSharingClient,
     private val bookmarkManager: BookmarkManager,
     private val learningManager: LearningManager,
+    private val dictionaryManager: DictionaryManager,
     private val chatManager: ChatManager,
     val fingerprintTimingManager: FingerprintTimingManager,
     val playbackManager: PlaybackManager,
@@ -537,6 +541,120 @@ class TranscriptViewModel @AssistedInject constructor(
         }
     }
 
+    // region NSReader: word lookup panel
+
+    private val _lookupState = MutableStateFlow(LookupUiState())
+    val lookupState = _lookupState.asStateFlow()
+
+    /** Open the lookup panel for a word (double-tap). */
+    fun openWordLookup(word: String) {
+        val trimmed = word.trim().trim(' ', '.', ',', '!', '?', '"', '\'')
+        if (trimmed.isEmpty()) return
+        _uiState.update { it.copy(lookupWord = trimmed) }
+        _lookupState.value = LookupUiState(
+            word = trimmed,
+            mode = dictionaryManager.lookupMode,
+            isEudicInstalled = dictionaryManager.isEudicInstalled(),
+            dictionaryInfo = dictionaryManager.dictionaryInfo,
+        )
+        viewModelScope.launch {
+            val meaning = dictionaryManager.lookupLocal(trimmed)?.meaning.orEmpty()
+            _lookupState.update { it.copy(localMeaning = meaning) }
+            // Auto-resolve according to the chosen mode.
+            when (dictionaryManager.lookupMode) {
+                LookupMode.EUDIC_PEEK -> openInEudic(usePeek = true)
+                LookupMode.EUDIC_APP -> openInEudic(usePeek = false)
+                LookupMode.LOCAL_THEN_EUDIC -> {
+                    if (meaning.isBlank() && dictionaryManager.isEudicInstalled()) {
+                        openInEudic(usePeek = true)
+                    }
+                }
+                LookupMode.LOCAL_ONLY -> Unit
+            }
+        }
+    }
+
+    fun closeWordLookup() {
+        _uiState.update { it.copy(lookupWord = null) }
+        _lookupState.value = LookupUiState(
+            mode = dictionaryManager.lookupMode,
+            isEudicInstalled = dictionaryManager.isEudicInstalled(),
+            dictionaryInfo = dictionaryManager.dictionaryInfo,
+        )
+    }
+
+    fun lookupInEudic(usePeek: Boolean) {
+        openInEudic(usePeek)
+    }
+
+    private fun openInEudic(usePeek: Boolean) {
+        viewModelScope.launch {
+            val result = dictionaryManager.openInEudic(_lookupState.value.word, usePeek)
+            if (result.isFailure) {
+                _messages.send(TranscriptMessage.EudicUnavailable)
+            }
+        }
+    }
+
+    fun setLookupMode(mode: LookupMode) {
+        dictionaryManager.setLookupMode(mode)
+        _lookupState.update { it.copy(mode = mode) }
+    }
+
+    fun importDictionary(uri: android.net.Uri) {
+        viewModelScope.launch {
+            _lookupState.update { it.copy(busy = true) }
+            val result = dictionaryManager.importDictionary(uri)
+            _lookupState.update {
+                it.copy(busy = false, dictionaryInfo = dictionaryManager.dictionaryInfo)
+            }
+            result.fold(
+                onSuccess = { count ->
+                    _messages.send(TranscriptMessage.DictionaryImported(count))
+                    val word = _lookupState.value.word
+                    if (word.isNotBlank()) {
+                        val meaning = dictionaryManager.lookupLocal(word)?.meaning.orEmpty()
+                        _lookupState.update { it.copy(localMeaning = meaning) }
+                    }
+                },
+                onFailure = { error -> _messages.send(TranscriptMessage.DictionaryImportFailed(error.message.orEmpty())) },
+            )
+        }
+    }
+
+    fun clearDictionary() {
+        viewModelScope.launch {
+            dictionaryManager.clearDictionary()
+            _lookupState.update {
+                it.copy(dictionaryInfo = dictionaryManager.dictionaryInfo, localMeaning = "")
+            }
+        }
+    }
+
+    /** Save the looked-up word into the vocabulary list. */
+    fun saveLookupWord() {
+        val word = _lookupState.value.word
+        val uuid = episodeUuid ?: return
+        viewModelScope.launch {
+            val episode = episodeManager.findByUuid(uuid)
+            val result = learningManager.saveWord(
+                word = word,
+                sourceEpisodeUuid = uuid,
+                sourcePodcastUuid = podcastUuid.orEmpty(),
+                sourceTitle = episode?.title.orEmpty(),
+                exampleSentence = _lookupState.value.localMeaning,
+            )
+            when (result) {
+                is SaveResult.Saved -> _messages.send(
+                    if (result.isNew) TranscriptMessage.WordSaved else TranscriptMessage.AlreadySaved,
+                )
+                SaveResult.Failed -> _messages.send(TranscriptMessage.LearningFailed)
+            }
+        }
+    }
+
+    // endregion
+
     private suspend fun buildBookmarkFromSelection(transcript: Transcript.Text, selectedText: String): Pair<Bookmark, Boolean>? {
         if (!transcript.isGenerated) return null
         val model = BookmarkTranscript.from(transcript)
@@ -655,8 +773,21 @@ sealed interface TranscriptMessage {
     data object QuoteSaved : TranscriptMessage
     data object AlreadySaved : TranscriptMessage
     data object LearningFailed : TranscriptMessage
+    data object EudicUnavailable : TranscriptMessage
+    data class DictionaryImported(val count: Int) : TranscriptMessage
+    data class DictionaryImportFailed(val reason: String) : TranscriptMessage
     data class OpenBookmarkEditor(val bookmarkUuid: String, val isNewBookmark: Boolean, val fromEpisode: Boolean) : TranscriptMessage
 }
+
+/** State for the NSReader word-lookup panel. */
+data class LookupUiState(
+    val word: String = "",
+    val localMeaning: String = "",
+    val mode: LookupMode = LookupMode.LOCAL_THEN_EUDIC,
+    val isEudicInstalled: Boolean = false,
+    val dictionaryInfo: DictionaryInfo = DictionaryInfo(false, 0, ""),
+    val busy: Boolean = false,
+)
 
 data class UiState(
     val transcriptState: TranscriptState,
@@ -665,6 +796,8 @@ data class UiState(
     val isFreeTrialAvailable: Boolean,
     val syncedState: FingerprintTimingManager.State = FingerprintTimingManager.State.Idle,
     val playingEpisodeUuid: String? = null,
+    /** NSReader: non-null when the word-lookup panel is open (double-tap on a word). */
+    val lookupWord: String? = null,
 ) {
     // NSReader: generated transcripts are available to everyone; no paywall is shown.
     val isPaywallVisible get() = false

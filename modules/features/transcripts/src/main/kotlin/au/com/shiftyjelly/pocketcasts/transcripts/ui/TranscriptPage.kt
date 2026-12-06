@@ -78,6 +78,13 @@ fun TranscriptPage(
     onHighlightText: (() -> Unit)? = null,
     onSaveWordText: ((String) -> Unit)? = null,
     onSaveQuoteText: ((String) -> Unit)? = null,
+    onWordDoubleTap: ((String) -> Unit)? = null,
+    onDismissLookup: (() -> Unit)? = null,
+    onLookupEudic: ((Boolean) -> Unit)? = null,
+    onSaveLookupWord: (() -> Unit)? = null,
+    onSetLookupMode: ((au.com.shiftyjelly.pocketcasts.repositories.learning.LookupMode) -> Unit)? = null,
+    onImportDictionary: (() -> Unit)? = null,
+    onClearDictionary: (() -> Unit)? = null,
 ) {
     val theme = rememberTranscriptTheme()
     val listState = rememberLazyListState()
@@ -194,6 +201,7 @@ fun TranscriptPage(
                     onBookmarkText = onBookmarkText,
                     onSaveWordText = onSaveWordText,
                     onSaveQuoteText = onSaveQuoteText,
+                    onWordDoubleTap = onWordDoubleTap,
                     modifier = Modifier
                         .padding(top = 16.dp)
                         .padding(transcriptPadding),
@@ -225,10 +233,29 @@ fun TranscriptPage(
                     .padding(start = 16.dp, end = 16.dp, bottom = debugBottomPadding),
             )
         }
+
+        // NSReader: word lookup panel (double-tap on a transcript word).
+        if (uiState.lookupWord != null && viewModel != null) {
+            WordLookupPanel(
+                state = viewModel.lookupState.collectAsState().value,
+                theme = theme,
+                onDismiss = { onDismissLookup?.invoke() },
+                onLookupEudic = { usePeek -> onLookupEudic?.invoke(usePeek) },
+                onSaveWord = { onSaveLookupWord?.invoke() },
+                onSetMode = { mode -> onSetLookupMode?.invoke(mode) },
+                onImportDictionary = { onImportDictionary?.invoke() },
+                onClearDictionary = { onClearDictionary?.invoke() },
+                modifier = Modifier.matchParentSize(),
+            )
+        }
     }
 
-    BackHandler(enabled = isSearching && isBackHandlerEnabled) {
-        onHideSearchBar()
+    BackHandler(enabled = (isSearching || uiState.lookupWord != null) && isBackHandlerEnabled) {
+        if (uiState.lookupWord != null) {
+            onDismissLookup?.invoke()
+        } else {
+            onHideSearchBar()
+        }
     }
 
     ScrollToItemEffect(
@@ -283,6 +310,9 @@ private fun TranscriptMessageEffect(viewModel: TranscriptViewModel?) {
     val quoteSavedMessage = stringResource(LR.string.learning_quote_saved)
     val alreadySavedMessage = stringResource(LR.string.learning_already_saved)
     val learningFailedMessage = stringResource(LR.string.learning_save_failed)
+    val eudicUnavailableMessage = stringResource(LR.string.lookup_eudic_unavailable)
+    val dictionaryImportedMessage = stringResource(LR.string.lookup_dictionary_imported)
+    val dictionaryImportFailedMessage = stringResource(LR.string.lookup_dictionary_import_failed)
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
             when (message) {
@@ -310,6 +340,18 @@ private fun TranscriptMessageEffect(viewModel: TranscriptViewModel?) {
                     Toast.makeText(context, learningFailedMessage, Toast.LENGTH_SHORT).show()
                 }
 
+                TranscriptMessage.EudicUnavailable -> {
+                    Toast.makeText(context, eudicUnavailableMessage, Toast.LENGTH_SHORT).show()
+                }
+
+                is TranscriptMessage.DictionaryImported -> {
+                    Toast.makeText(context, dictionaryImportedMessage.format(message.count), Toast.LENGTH_SHORT).show()
+                }
+
+                is TranscriptMessage.DictionaryImportFailed -> {
+                    Toast.makeText(context, dictionaryImportFailedMessage.format(message.reason), Toast.LENGTH_SHORT).show()
+                }
+
                 is TranscriptMessage.OpenBookmarkEditor -> {
                     context.startActivity(
                         ChangeBookmarkTitleDeepLink(
@@ -334,6 +376,7 @@ private fun TranscriptContent(
     onHighlightText: (() -> Unit)?,
     onSaveWordText: ((String) -> Unit)? = null,
     onSaveQuoteText: ((String) -> Unit)? = null,
+    onWordDoubleTap: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
     highlightState: HighlightState = HighlightState(),
     onEntryClick: ((TranscriptEntry, Int) -> Unit)? = null,
@@ -361,6 +404,7 @@ private fun TranscriptContent(
                     onBookmarkText = onBookmarkText,
                     onSaveWordText = onSaveWordText,
                     onSaveQuoteText = onSaveQuoteText,
+                    onWordDoubleTap = onWordDoubleTap,
                     modifier = modifier,
                 )
             }
