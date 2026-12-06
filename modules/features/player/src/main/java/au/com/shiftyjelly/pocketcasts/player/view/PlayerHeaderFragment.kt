@@ -7,6 +7,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
@@ -197,6 +198,13 @@ class PlayerHeaderFragment :
 
     private val activityLauncher: ActivityResultLauncher<Intent> = registerForActivityResult(BookmarkActivityContract()) { result ->
         showViewBookmarksSnackbar(result)
+    }
+
+    // NSReader: pick a UTF-8 TSV/JSON dictionary for transcript double-tap word lookup.
+    private val dictionaryPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            transcriptViewModel.importDictionary(uri)
+        }
     }
 
     private val showUpNextFlingBehavior = object : FlingBehavior {
@@ -1024,6 +1032,8 @@ class PlayerHeaderFragment :
                         videoView.setOnClickListener { onFullScreenVideoClick() }
                     },
                     modifier = Modifier.sizeIn(maxWidth = maxSize, maxHeight = maxSize),
+                    // NSReader: tapping the podcast cover opens the transcript page.
+                    onArtworkClick = { shelfSharedViewModel.openTranscript() },
                 )
                 Spacer(
                     modifier = Modifier.width(32.dp),
@@ -1118,6 +1128,16 @@ class PlayerHeaderFragment :
                         )
                     }
                 },
+                // NSReader: word lookup + vocabulary/quote saving (player transcript view).
+                onSaveWordText = transcriptViewModel::saveWordFromSelection,
+                onSaveQuoteText = transcriptViewModel::saveQuoteFromSelection,
+                onWordDoubleTap = transcriptViewModel::openWordLookup,
+                onDismissLookup = transcriptViewModel::closeWordLookup,
+                onLookupEudic = transcriptViewModel::lookupInEudic,
+                onSaveLookupWord = transcriptViewModel::saveLookupWord,
+                onSetLookupMode = transcriptViewModel::setLookupMode,
+                onImportDictionary = { dictionaryPicker.launch("*/*") },
+                onClearDictionary = transcriptViewModel::clearDictionary,
                 toolbarTrailingContent = { toolbarColors ->
                     if (state.isTextTranscriptLoaded) {
                         TranscriptShareButton(
@@ -1174,6 +1194,8 @@ class PlayerHeaderFragment :
                             videoView.setOnClickListener { onFullScreenVideoClick() }
                         },
                         modifier = Modifier.padding(top = spacingDp),
+                        // NSReader: tapping the podcast cover opens the transcript page.
+                        onArtworkClick = { shelfSharedViewModel.openTranscript() },
                     )
                 }[0].measure(artworkConstraints)
             } else {

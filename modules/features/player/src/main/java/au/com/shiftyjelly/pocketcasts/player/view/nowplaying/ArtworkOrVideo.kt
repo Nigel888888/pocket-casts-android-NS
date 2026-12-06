@@ -1,5 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.player.view.nowplaying
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -21,6 +22,7 @@ internal fun ArtworkOrVideo(
     configureVideoView: (VideoView) -> Unit,
     modifier: Modifier = Modifier,
     artworkCornerRadius: Dp = 16.dp,
+    onArtworkClick: (() -> Unit)? = null,
 ) {
     Box(
         modifier = modifier,
@@ -30,6 +32,8 @@ internal fun ArtworkOrVideo(
                 ArtworkImage(
                     state = state.artworkImageState,
                     cornerRadius = artworkCornerRadius,
+                    // NSReader: tapping the cover flips to the transcript page.
+                    modifier = if (onArtworkClick != null) Modifier.clickable(onClick = onArtworkClick) else Modifier,
                 )
             }
 
