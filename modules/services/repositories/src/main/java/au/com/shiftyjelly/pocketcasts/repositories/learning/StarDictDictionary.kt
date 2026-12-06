@@ -103,8 +103,9 @@ internal class StarDictDictionary private constructor(
                 val data = input.readBytes()
                 var pos = 0
                 while (pos < data.size) {
-                    val end = data.indexOf(0.toByte(), pos)
-                    if (end < 0) break
+                    var end = pos
+                    while (end < data.size && data[end] != 0.toByte()) end++
+                    if (end >= data.size) break
                     val word = String(data, pos, end - pos, Charsets.UTF_8)
                     pos = end + 1
                     if (pos + 8 > data.size) break
