@@ -28,7 +28,7 @@ class DictionaryManagerImpl @Inject constructor(
     private val mutex = Mutex()
 
     @Volatile
-    private var cache: Map<String, String>? = null
+    private var cache: Map<String, DictionaryEntry>? = null
 
     override val lookupMode: LookupMode
         get() = LookupMode.fromId(prefs.getInt(KEY_MODE, LookupMode.LOCAL_THEN_EUDIC.id))
@@ -49,15 +49,15 @@ class DictionaryManagerImpl @Inject constructor(
 
     override suspend fun importDictionary(uri: Uri): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
-            val parsed = LinkedHashMap<String, String>()
+            val parsed = LinkedHashMap<String, DictionaryEntry>()
             context.contentResolver.openInputStream(uri)?.use { input ->
                 BufferedReader(InputStreamReader(input, Charsets.UTF_8)).use { reader ->
                     reader.lineSequence().forEach { raw ->
                         val line = raw.trim().trimStart('\uFEFF')
                         if (line.isEmpty() || line.startsWith("#")) return@forEach
-                        val (word, meaning) = parseLine(line) ?: return@forEach
-                        if (word.isNotEmpty() && meaning.isNotEmpty()) {
-                            parsed[word.lowercase(Locale.ROOT)] = meaning
+                        val entry = parseLine(line) ?: return@forEach
+                        if (entry.word.isNotEmpty() && entry.meaning.isNotEmpty()) {
+                            parsed[entry.word.lowercase(Locale.ROOT)] = entry
                         }
                     }
                 }
@@ -66,13 +66,15 @@ class DictionaryManagerImpl @Inject constructor(
             if (parsed.isEmpty()) error("No entries found. Expected one 'word<TAB>meaning' per line.")
 
             mutex.withLock {
-                // Write atomically: temp then rename.
+                // Write atomically: temp then rename. Columns: word, meaning, phonetic (optional).
                 val tmp = File(context.filesDir, "local_dictionary.tsv.tmp")
                 tmp.bufferedWriter(Charsets.UTF_8).use { out ->
-                    parsed.forEach { (word, meaning) ->
-                        out.write(word)
+                    parsed.values.forEach { entry ->
+                        out.write(entry.word)
                         out.write("\t")
-                        out.write(meaning.replace('\n', ' '))
+                        out.write(entry.meaning.replace('\n', ' '))
+                        out.write("\t")
+                        out.write(entry.phonetic.replace('\n', ' '))
                         out.newLine()
                     }
                 }
@@ -95,33 +97,48 @@ class DictionaryManagerImpl @Inject constructor(
         val key = word.trim().lowercase(Locale.ROOT)
         if (key.isEmpty()) return@withContext null
         val map = cache ?: loadSync()
-        map[key]?.let { DictionaryEntry(word = word.trim(), meaning = it) }
+        map[key]?.let { it.copy(word = word.trim()) }
     }
 
-    private fun loadSync(): Map<String, String> {
-        if (!dictFile.exists()) return emptyMap<String, String>().also { cache = it }
-        val map = HashMap<String, String>()
+    private fun loadSync(): Map<String, DictionaryEntry> {
+        if (!dictFile.exists()) return emptyMap<String, DictionaryEntry>().also { cache = it }
+        val map = HashMap<String, DictionaryEntry>()
         dictFile.bufferedReader(Charsets.UTF_8).use { reader ->
             reader.lineSequence().forEach { line ->
-                val tab = line.indexOf('\t')
-                if (tab > 0) {
-                    map[line.substring(0, tab).lowercase(Locale.ROOT)] = line.substring(tab + 1)
+                val parts = line.split('\t', limit = 3)
+                if (parts.size >= 2 && parts[0].isNotBlank()) {
+                    map[parts[0].lowercase(Locale.ROOT)] = DictionaryEntry(
+                        word = parts[0],
+                        meaning = parts[1],
+                        phonetic = parts.getOrNull(2).orEmpty(),
+                    )
                 }
             }
         }
         return map.also { cache = it }
     }
 
-    /** Parse a TSV line, or a simple JSON object {"word":..,"meaning":..}. */
-    private fun parseLine(line: String): Pair<String, String>? {
+    /** Parse a TSV line (word, meaning, phonetic) or a JSON object with word/meaning/phonetic keys. */
+    private fun parseLine(line: String): DictionaryEntry? {
         val tab = line.indexOf('\t')
         if (tab > 0) {
-            return line.substring(0, tab).trim() to line.substring(tab + 1).trim()
+            val parts = line.split('\t', limit = 3)
+            return DictionaryEntry(
+                word = parts[0].trim(),
+                meaning = parts[1].trim(),
+                phonetic = parts.getOrNull(2)?.trim().orEmpty(),
+            )
         }
         if (line.startsWith("{") && line.endsWith("}")) {
             val word = jsonValue(line, "word")
             val meaning = jsonValue(line, "meaning")
-            if (word != null && meaning != null) return word to meaning
+            if (word != null && meaning != null) {
+                return DictionaryEntry(
+                    word = word,
+                    meaning = meaning,
+                    phonetic = jsonValue(line, "phonetic") ?: jsonValue(line, "ipa").orEmpty(),
+                )
+            }
         }
         return null
     }

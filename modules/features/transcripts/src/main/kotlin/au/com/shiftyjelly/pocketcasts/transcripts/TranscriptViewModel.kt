@@ -505,11 +505,14 @@ class TranscriptViewModel @AssistedInject constructor(
                 trimmed.trim(' ', '.', ',', '!', '?', '"', '\'')
             }
             if (word.isEmpty()) return@launch
+            val entry = dictionaryManager.lookupLocal(word)
             val result = learningManager.saveWord(
                 word = word,
                 sourceEpisodeUuid = uuid,
                 sourcePodcastUuid = podcastUuid.orEmpty(),
                 sourceTitle = episode?.title.orEmpty(),
+                definition = entry?.meaning.orEmpty(),
+                phonetic = entry?.phonetic.orEmpty(),
                 exampleSentence = trimmed,
             )
             when (result) {
@@ -637,11 +640,14 @@ class TranscriptViewModel @AssistedInject constructor(
         val uuid = episodeUuid ?: return
         viewModelScope.launch {
             val episode = episodeManager.findByUuid(uuid)
+            val entry = dictionaryManager.lookupLocal(word)
             val result = learningManager.saveWord(
                 word = word,
                 sourceEpisodeUuid = uuid,
                 sourcePodcastUuid = podcastUuid.orEmpty(),
                 sourceTitle = episode?.title.orEmpty(),
+                definition = _lookupState.value.localMeaning.ifBlank { entry?.meaning.orEmpty() },
+                phonetic = entry?.phonetic.orEmpty(),
                 exampleSentence = _lookupState.value.localMeaning,
             )
             when (result) {

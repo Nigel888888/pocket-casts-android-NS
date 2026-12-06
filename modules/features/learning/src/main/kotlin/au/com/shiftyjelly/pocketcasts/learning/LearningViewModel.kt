@@ -1,11 +1,18 @@
 package au.com.shiftyjelly.pocketcasts.learning
 
 import android.content.Context
+import android.net.Uri
+import android.speech.tts.TextToSpeech
 import android.widget.Toast
+import java.util.Locale
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import au.com.shiftyjelly.pocketcasts.repositories.learning.DictionaryManager
+import au.com.shiftyjelly.pocketcasts.repositories.learning.DictionaryEntry
 import au.com.shiftyjelly.pocketcasts.repositories.learning.LearningManager
+import au.com.shiftyjelly.pocketcasts.repositories.learning.LookupMode
 import au.com.shiftyjelly.pocketcasts.repositories.learning.ReviewGrade
+import au.com.shiftyjelly.pocketcasts.repositories.learning.SaveResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -21,15 +28,27 @@ import kotlinx.coroutines.launch
 
 enum class LearningTab {
     Vocabulary,
+    Lookup,
     Quotes,
     Review,
     Settings,
 }
 
+/** Snapshot shown by the in-app word lookup panel. */
+data class WordLookupUiState(
+    val query: String = "",
+    val result: DictionaryEntry? = null,
+    val mode: LookupMode = LookupMode.LOCAL_THEN_EUDIC,
+    val eudicInstalled: Boolean = false,
+    val entryCount: Int = 0,
+    val busy: Boolean = false,
+)
+
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @HiltViewModel
 class LearningViewModel @Inject constructor(
     private val learningManager: LearningManager,
+    private val dictionaryManager: DictionaryManager,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
@@ -54,6 +73,9 @@ class LearningViewModel @Inject constructor(
     private val _message = MutableStateFlow<String?>(null)
     val message = _message.asStateFlow()
 
+    private val _lookup = MutableStateFlow(WordLookupUiState())
+    val lookup = _lookup.asStateFlow()
+
     private data class Filter(val query: String, val starredOnly: Boolean)
 
     private val filter = combine(_query, _onlyStarred) { q, starred -> Filter(q, starred) }
@@ -72,6 +94,94 @@ class LearningViewModel @Inject constructor(
     fun setQuery(value: String) {
         _query.value = value
     }
+
+    // region NSReader: in-app word lookup
+
+    fun refreshLookupMeta() {
+        _lookup.value = _lookup.value.copy(
+            mode = dictionaryManager.lookupMode,
+            eudicInstalled = dictionaryManager.isEudicInstalled(),
+            entryCount = dictionaryManager.dictionaryInfo.entryCount,
+        )
+    }
+
+    fun setLookupQuery(value: String) {
+        _lookup.value = _lookup.value.copy(query = value)
+    }
+
+    fun performLookup() {
+        refreshLookupMeta()
+        val word = _lookup.value.query.trim()
+        if (word.isEmpty()) return
+        viewModelScope.launch {
+            _lookup.value = _lookup.value.copy(busy = true)
+            val result = dictionaryManager.lookupLocal(word)
+            _lookup.value = _lookup.value.copy(result = result, busy = false)
+        }
+        if (_lookup.value.mode == LookupMode.EUDIC_PEEK || _lookup.value.mode == LookupMode.EUDIC_APP) {
+            openLookupInEudic(usePeek = _lookup.value.mode == LookupMode.EUDIC_PEEK)
+        }
+    }
+
+    fun openLookupInEudic(usePeek: Boolean) {
+        val word = _lookup.value.query.trim().ifEmpty { return }
+        val result = dictionaryManager.openInEudic(word, usePeek)
+        if (result.isFailure) {
+            toast("Eudic is not installed")
+        }
+    }
+
+    fun setLookupMode(mode: LookupMode) {
+        dictionaryManager.setLookupMode(mode)
+        _lookup.value = _lookup.value.copy(mode = mode)
+    }
+
+    fun importDictionary(uri: Uri) {
+        viewModelScope.launch {
+            _lookup.value = _lookup.value.copy(busy = true)
+            val result = dictionaryManager.importDictionary(uri)
+            result.fold(
+                onSuccess = { count -> toast("Imported $count entries") },
+                onFailure = { toast("Import failed: ${it.message ?: "unknown error"}") },
+            )
+            refreshLookupMeta()
+            _lookup.value = _lookup.value.copy(busy = false)
+        }
+    }
+
+    fun clearDictionary() {
+        viewModelScope.launch {
+            dictionaryManager.clearDictionary()
+            refreshLookupMeta()
+            _lookup.value = _lookup.value.copy(result = null)
+        }
+    }
+
+    /** Save the current lookup result into the vocabulary list, with definition + phonetic. */
+    fun saveLookupResult() {
+        val word = _lookup.value.result?.word?.trim()?.takeIf { it.isNotEmpty() }
+            ?: _lookup.value.query.trim()
+        if (word.isEmpty()) return
+        viewModelScope.launch {
+            val definition = _lookup.value.result?.meaning.orEmpty()
+            val phonetic = _lookup.value.result?.phonetic.orEmpty()
+            val result = learningManager.saveWord(
+                word = word,
+                sourceEpisodeUuid = "",
+                sourcePodcastUuid = "",
+                sourceTitle = "",
+                definition = definition,
+                phonetic = phonetic,
+                exampleSentence = "",
+            )
+            when (result) {
+                is SaveResult.Saved -> toast(if (result.isNew) "Word saved" else "Already saved")
+                SaveResult.Failed -> toast("Could not save")
+            }
+        }
+    }
+
+    // endregion
 
     fun toggleStarredFilter() {
         _onlyStarred.value = !_onlyStarred.value
@@ -176,6 +286,27 @@ class LearningViewModel @Inject constructor(
 
     val aiEndpoint get() = learningManager.aiEndpoint
     val aiModel get() = learningManager.aiModel
+
+    private var textToSpeech: TextToSpeech? = null
+
+    /** Pronounce a word using the device's built-in TTS (no network required). */
+    fun speakWord(word: String) {
+        val target = word.trim().ifEmpty { return }
+        if (textToSpeech == null) {
+            textToSpeech = TextToSpeech(context) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    textToSpeech?.setLanguage(Locale.US)
+                }
+            }
+        }
+        textToSpeech?.speak(target, TextToSpeech.QUEUE_FLUSH, null, "nsreader_word_${target.hashCode()}")
+    }
+
+    override fun onCleared() {
+        textToSpeech?.shutdown()
+        textToSpeech = null
+        super.onCleared()
+    }
 
     private fun toast(text: String) {
         Toast.makeText(context, text, Toast.LENGTH_SHORT).show()

@@ -23,6 +23,7 @@ enum class LookupMode(val id: Int) {
 data class DictionaryEntry(
     val word: String,
     val meaning: String,
+    val phonetic: String = "",
 )
 
 /** Status of the user-imported local dictionary. */

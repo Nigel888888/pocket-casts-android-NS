@@ -29,6 +29,8 @@ class LearningManagerImpl @Inject constructor(
         sourceEpisodeUuid: String,
         sourcePodcastUuid: String,
         sourceTitle: String,
+        definition: String,
+        phonetic: String,
         exampleSentence: String,
         allowDuplicate: Boolean,
     ): SaveResult {
@@ -39,6 +41,8 @@ class LearningManagerImpl @Inject constructor(
         }
         val item = VocabularyItem(
             word = trimmed,
+            definition = definition.trim(),
+            phonetic = phonetic.trim(),
             exampleSentence = exampleSentence.trim(),
             sourceEpisodeUuid = sourceEpisodeUuid,
             sourcePodcastUuid = sourcePodcastUuid,

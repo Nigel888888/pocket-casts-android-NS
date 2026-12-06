@@ -28,6 +28,8 @@ interface LearningManager {
         sourceEpisodeUuid: String,
         sourcePodcastUuid: String,
         sourceTitle: String,
+        definition: String = "",
+        phonetic: String = "",
         exampleSentence: String = "",
         allowDuplicate: Boolean = false,
     ): SaveResult

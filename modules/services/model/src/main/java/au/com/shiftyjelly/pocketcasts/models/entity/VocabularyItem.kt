@@ -24,6 +24,7 @@ data class VocabularyItem(
     @PrimaryKey(autoGenerate = false) @ColumnInfo(name = "uuid") val uuid: String = UUID.randomUUID().toString(),
     @ColumnInfo(name = "word") val word: String,
     @ColumnInfo(name = "definition") val definition: String = "",
+    @ColumnInfo(name = "phonetic") val phonetic: String = "",
     @ColumnInfo(name = "example_sentence") val exampleSentence: String = "",
     @ColumnInfo(name = "translation") val translation: String = "",
     @ColumnInfo(name = "ai_explanation") val aiExplanation: String = "",

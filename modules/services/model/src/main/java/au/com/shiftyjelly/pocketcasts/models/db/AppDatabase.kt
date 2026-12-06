@@ -127,7 +127,7 @@ import au.com.shiftyjelly.pocketcasts.localization.R as LR
         VocabularyItem::class,
         SavedQuote::class,
     ],
-    version = 141,
+    version = 142,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 81, to = 82, spec = AppDatabase.Companion.DeleteSilenceRemovedMigration::class),
@@ -1573,6 +1573,16 @@ abstract class AppDatabase : RoomDatabase() {
             database.execSQL("CREATE INDEX IF NOT EXISTS `saved_quotes_created_at` ON `saved_quotes` (`created_at`)")
         }
 
+        // NSReader 142: add pronunciation field and backfill definition from the meaning
+        // previously stored in example_sentence by the word-lookup save path.
+        val MIGRATION_141_142 = addMigration(141, 142) { database ->
+            database.execSQL("ALTER TABLE `vocabulary_items` ADD COLUMN `phonetic` TEXT NOT NULL DEFAULT ''")
+            database.execSQL(
+                "UPDATE `vocabulary_items` SET `definition` = `example_sentence` " +
+                    "WHERE (`definition` IS NULL OR `definition` = '') AND `example_sentence` IS NOT NULL AND `example_sentence` <> ''",
+            )
+        }
+
         fun addMigrations(databaseBuilder: Builder<AppDatabase>, context: Context) {
             databaseBuilder.addMigrations(
                 addMigration(1, 2) { },
@@ -2003,6 +2013,7 @@ abstract class AppDatabase : RoomDatabase() {
                 MIGRATION_138_139,
                 MIGRATION_139_140,
                 MIGRATION_140_141,
+                MIGRATION_141_142,
             )
         }
 

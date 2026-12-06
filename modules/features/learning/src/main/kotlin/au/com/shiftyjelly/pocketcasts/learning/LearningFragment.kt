@@ -3,7 +3,8 @@ package au.com.shiftyjelly.pocketcasts.learning
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.fragment.app.viewModels
 import au.com.shiftyjelly.pocketcasts.compose.AppTheme
 import au.com.shiftyjelly.pocketcasts.compose.extensions.contentWithoutConsumedInsets
 import au.com.shiftyjelly.pocketcasts.learning.ui.LearningScreen
@@ -21,13 +22,24 @@ class LearningFragment : BaseFragment() {
         fun newInstance(): LearningFragment = LearningFragment()
     }
 
+    private val viewModel by viewModels<LearningViewModel>()
+
+    private val dictionaryPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            viewModel.importDictionary(uri)
+        }
+    }
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ) = contentWithoutConsumedInsets {
         AppTheme(themeType = theme.activeTheme) {
-            LearningScreen(viewModel = hiltViewModel<LearningViewModel>())
+            LearningScreen(
+                viewModel = viewModel,
+                onImportDictionary = { dictionaryPicker.launch("*/*") },
+            )
         }
     }
 }

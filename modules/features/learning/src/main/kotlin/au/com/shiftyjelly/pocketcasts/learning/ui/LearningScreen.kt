@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.Button
@@ -22,6 +24,7 @@ import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.OutlinedButton
 import androidx.compose.material.OutlinedTextField
+import androidx.compose.material.RadioButton
 import androidx.compose.material.Tab
 import androidx.compose.material.TabRow
 import androidx.compose.material.Text
@@ -48,13 +51,19 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import au.com.shiftyjelly.pocketcasts.learning.LearningTab
 import au.com.shiftyjelly.pocketcasts.learning.LearningViewModel
+import au.com.shiftyjelly.pocketcasts.learning.WordLookupUiState
 import au.com.shiftyjelly.pocketcasts.localization.R as LR
 import au.com.shiftyjelly.pocketcasts.models.entity.SavedQuote
 import au.com.shiftyjelly.pocketcasts.models.entity.VocabularyItem
+import au.com.shiftyjelly.pocketcasts.repositories.learning.LookupMode
 import au.com.shiftyjelly.pocketcasts.repositories.learning.ReviewGrade
 
 @Composable
-fun LearningScreen(viewModel: LearningViewModel, modifier: Modifier = Modifier) {
+fun LearningScreen(
+    viewModel: LearningViewModel,
+    onImportDictionary: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
     val tab by viewModel.tab.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val starredOnly by viewModel.onlyStarred.collectAsStateWithLifecycle()
@@ -64,6 +73,7 @@ fun LearningScreen(viewModel: LearningViewModel, modifier: Modifier = Modifier) 
     val selectedWordUuid by viewModel.selectedWordUuid.collectAsStateWithLifecycle()
     val selectedQuoteUuid by viewModel.selectedQuoteUuid.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val lookupState by viewModel.lookup.collectAsStateWithLifecycle()
 
     val exportText by viewModel.message.collectAsStateWithLifecycle()
     if (exportText != null) {
@@ -96,6 +106,14 @@ fun LearningScreen(viewModel: LearningViewModel, modifier: Modifier = Modifier) 
                         text = { Text(stringResource(LR.string.learning_words)) },
                     )
                     Tab(
+                        selected = tab == LearningTab.Lookup,
+                        onClick = {
+                            viewModel.refreshLookupMeta()
+                            viewModel.selectTab(LearningTab.Lookup)
+                        },
+                        text = { Text(stringResource(LR.string.learning_lookup)) },
+                    )
+                    Tab(
                         selected = tab == LearningTab.Quotes,
                         onClick = { viewModel.selectTab(LearningTab.Quotes) },
                         text = { Text(stringResource(LR.string.learning_quotes)) },
@@ -120,6 +138,11 @@ fun LearningScreen(viewModel: LearningViewModel, modifier: Modifier = Modifier) 
                         onToggleStarred = viewModel::toggleStarredFilter,
                         onOpen = viewModel::openWord,
                         onExport = viewModel::exportVocabulary,
+                    )
+                    LearningTab.Lookup -> LookupPanel(
+                        state = lookupState,
+                        viewModel = viewModel,
+                        onImportDictionary = onImportDictionary,
                     )
                     LearningTab.Quotes -> QuotesList(
                         query = query,
@@ -205,8 +228,12 @@ private fun WordRow(item: VocabularyItem, onClick: () -> Unit) {
             .padding(16.dp),
     ) {
         Text(item.word, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        if (item.translation.isNotBlank()) {
-            Text(item.translation, fontSize = 14.sp, color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f))
+        if (item.phonetic.isNotBlank()) {
+            Text(item.phonetic, fontSize = 12.sp, color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f))
+        }
+        val meaning = item.definition.ifBlank { item.translation }
+        if (meaning.isNotBlank()) {
+            Text(meaning, fontSize = 14.sp, color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f))
         }
         if (item.sourceTitle.isNotBlank()) {
             Text(item.sourceTitle, fontSize = 12.sp, color = MaterialTheme.colors.onSurface.copy(alpha = 0.5f))
@@ -261,54 +288,195 @@ private fun QuoteRow(item: SavedQuote, onClick: () -> Unit) {
 }
 
 @Composable
+private fun LookupPanel(
+    state: WordLookupUiState,
+    viewModel: LearningViewModel,
+    onImportDictionary: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Text(stringResource(LR.string.learning_lookup), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = state.query,
+            onValueChange = viewModel::setLookupQuery,
+            label = { Text(stringResource(LR.string.learning_lookup_hint)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = viewModel::performLookup, enabled = !state.busy, modifier = Modifier.weight(1f)) {
+                Text(stringResource(LR.string.learning_lookup_action))
+            }
+            OutlinedButton(onClick = { viewModel.speakWord(state.query) }, enabled = state.query.isNotBlank(), modifier = Modifier.weight(1f)) {
+                Text(stringResource(LR.string.learning_speak))
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        val result = state.result
+        if (result != null) {
+            Card(shape = RoundedCornerShape(8.dp), backgroundColor = MaterialTheme.colors.surface, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(result.word, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    if (result.phonetic.isNotBlank()) {
+                        Text(result.phonetic, fontSize = 14.sp, color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(result.meaning, fontSize = 15.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = viewModel::saveLookupResult) {
+                            Text(stringResource(LR.string.learning_add_to_words))
+                        }
+                        IconButton(onClick = { viewModel.speakWord(result.word) }) {
+                            Icon(Icons.Filled.VolumeUp, contentDescription = stringResource(LR.string.learning_speak))
+                        }
+                    }
+                }
+            }
+        } else if (state.query.isNotBlank()) {
+            Text(stringResource(LR.string.learning_lookup_no_result), fontSize = 13.sp, color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f))
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Text(stringResource(LR.string.lookup_eudic_open), fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            OutlinedButton(onClick = { viewModel.openLookupInEudic(true) }, enabled = state.query.isNotBlank(), modifier = Modifier.weight(1f)) {
+                Text(stringResource(LR.string.lookup_eudic_peek))
+            }
+            OutlinedButton(onClick = { viewModel.openLookupInEudic(false) }, enabled = state.query.isNotBlank(), modifier = Modifier.weight(1f)) {
+                Text(stringResource(LR.string.lookup_eudic_open))
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Text(stringResource(LR.string.lookup_mode_title), fontWeight = FontWeight.Bold)
+        listOf(
+            LookupMode.LOCAL_THEN_EUDIC to LR.string.lookup_mode_local_then_eudic,
+            LookupMode.EUDIC_PEEK to LR.string.lookup_mode_eudic_peek,
+            LookupMode.EUDIC_APP to LR.string.lookup_mode_eudic_app,
+            LookupMode.LOCAL_ONLY to LR.string.lookup_mode_local_only,
+        ).forEach { (mode, labelRes) ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().clickable { viewModel.setLookupMode(mode) }.padding(vertical = 6.dp),
+            ) {
+                RadioButton(selected = state.mode == mode, onClick = { viewModel.setLookupMode(mode) })
+                Text(stringResource(labelRes), fontSize = 14.sp)
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Text(stringResource(LR.string.lookup_dictionary), fontWeight = FontWeight.Bold)
+        Text(
+            stringResource(LR.string.lookup_dictionary_status, state.entryCount),
+            fontSize = 13.sp,
+            color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Text(
+            stringResource(LR.string.lookup_dictionary_hint),
+            fontSize = 12.sp,
+            color = MaterialTheme.colors.onSurface.copy(alpha = 0.5f),
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            OutlinedButton(onClick = { onImportDictionary?.invoke() }, modifier = Modifier.weight(1f)) {
+                Text(stringResource(LR.string.lookup_import_dictionary))
+            }
+            OutlinedButton(onClick = viewModel::clearDictionary, enabled = state.entryCount > 0, modifier = Modifier.weight(1f)) {
+                Text(stringResource(LR.string.lookup_clear_dictionary))
+            }
+        }
+    }
+}
+
+@Composable
 private fun WordDetail(uuid: String, viewModel: LearningViewModel, busy: Boolean, modifier: Modifier) {
-    // Detail content is loaded via a small stateful composable using the manager through ViewModel,
-    // exposed as a snapshot callback below. Kept simple: we render from the cached list lookup.
+    // Render from the already-observed, filtered word list so paging follows the visible order.
     val words by viewModel.words.collectAsStateWithLifecycle(emptyList())
-    val item = words.find { it.uuid == uuid }
+    val index = words.indexOfFirst { it.uuid == uuid }
+    val item = words.getOrNull(index)
     Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(LR.string.learning_word_detail), fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
+            if (index >= 0) {
+                Text("${index + 1}/${words.size}", fontSize = 13.sp, color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f))
+            }
             IconButton(onClick = viewModel::closeWord) { Text("✕") }
         }
         if (item == null) {
             Text(stringResource(LR.string.learning_not_found))
             return@Column
         }
-        Text(item.word, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        if (item.translation.isNotBlank()) Text("Translation: ${item.translation}")
-        if (item.definition.isNotBlank()) Text("Definition: ${item.definition}")
-        if (item.exampleSentence.isNotBlank()) Text("Example: ${item.exampleSentence}")
-        if (item.aiExplanation.isNotBlank()) {
+
+        // NSReader: page between words without leaving the detail page.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+            OutlinedButton(
+                onClick = { if (index > 0) viewModel.openWord(words[index - 1].uuid) },
+                enabled = index > 0,
+                modifier = Modifier.weight(1f),
+            ) { Text(stringResource(LR.string.learning_previous_word)) }
+            OutlinedButton(
+                onClick = { if (index in words.indices && index < words.lastIndex) viewModel.openWord(words[index + 1].uuid) },
+                enabled = index in words.indices && index < words.lastIndex,
+                modifier = Modifier.weight(1f),
+            ) { Text(stringResource(LR.string.learning_next_word)) }
+        }
+
+        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(item.word, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(12.dp))
+                IconButton(onClick = { viewModel.speakWord(item.word) }) {
+                    Icon(Icons.Filled.VolumeUp, contentDescription = stringResource(LR.string.learning_speak))
+                }
+            }
+            if (item.phonetic.isNotBlank()) {
+                Text(item.phonetic, fontSize = 16.sp, color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f))
+            }
             Spacer(Modifier.height(12.dp))
-            Text("AI:", fontWeight = FontWeight.Bold)
-            Text(item.aiExplanation)
-        }
-        Spacer(Modifier.height(16.dp))
-        Row {
-            Button(onClick = { viewModel.explainWord(uuid) }, enabled = !busy) {
-                Text(if (busy) "..." else stringResource(LR.string.learning_ai_explain))
+            if (item.definition.isNotBlank()) {
+                Section(stringResource(LR.string.learning_definition), item.definition)
             }
-            Spacer(Modifier.width(8.dp))
-            IconButton(onClick = { viewModel.setWordStarred(uuid, !item.starred) }) {
-                Icon(
-                    if (item.starred) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                    contentDescription = "Star",
-                )
+            if (item.translation.isNotBlank()) {
+                Section(stringResource(LR.string.learning_translation), item.translation)
             }
-            IconButton(onClick = { viewModel.deleteWord(uuid) }) {
-                Icon(Icons.Default.Delete, contentDescription = "Delete")
+            if (item.exampleSentence.isNotBlank()) {
+                Section(stringResource(LR.string.learning_example), item.exampleSentence)
             }
-        }
-        Spacer(Modifier.height(24.dp))
-        Text(stringResource(LR.string.learning_review), fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-            OutlinedButton(onClick = { viewModel.reviewWord(uuid, ReviewGrade.Again) }) { Text(stringResource(LR.string.learning_again)) }
-            OutlinedButton(onClick = { viewModel.reviewWord(uuid, ReviewGrade.Hard) }) { Text(stringResource(LR.string.learning_hard)) }
-            OutlinedButton(onClick = { viewModel.reviewWord(uuid, ReviewGrade.Good) }) { Text(stringResource(LR.string.learning_good)) }
-            OutlinedButton(onClick = { viewModel.reviewWord(uuid, ReviewGrade.Easy) }) { Text(stringResource(LR.string.learning_easy)) }
+            if (item.aiExplanation.isNotBlank()) {
+                Section(stringResource(LR.string.learning_ai_explain), item.aiExplanation)
+            }
+            Spacer(Modifier.height(16.dp))
+            Row {
+                Button(onClick = { viewModel.explainWord(uuid) }, enabled = !busy) {
+                    Text(if (busy) "..." else stringResource(LR.string.learning_ai_explain))
+                }
+                Spacer(Modifier.width(8.dp))
+                IconButton(onClick = { viewModel.setWordStarred(uuid, !item.starred) }) {
+                    Icon(
+                        if (item.starred) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                        contentDescription = "Star",
+                    )
+                }
+                IconButton(onClick = { viewModel.deleteWord(uuid) }) {
+                    Icon(Icons.Default.Delete, contentDescription = "Delete")
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+            Text(stringResource(LR.string.learning_review), fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                OutlinedButton(onClick = { viewModel.reviewWord(uuid, ReviewGrade.Again) }) { Text(stringResource(LR.string.learning_again)) }
+                OutlinedButton(onClick = { viewModel.reviewWord(uuid, ReviewGrade.Hard) }) { Text(stringResource(LR.string.learning_hard)) }
+                OutlinedButton(onClick = { viewModel.reviewWord(uuid, ReviewGrade.Good) }) { Text(stringResource(LR.string.learning_good)) }
+                OutlinedButton(onClick = { viewModel.reviewWord(uuid, ReviewGrade.Easy) }) { Text(stringResource(LR.string.learning_easy)) }
+            }
         }
     }
 }

@@ -3145,4 +3145,17 @@
     <string name="lookup_eudic_unavailable">Eudic is not installed</string>
     <string name="lookup_dictionary_imported">Imported %1$d entries</string>
     <string name="lookup_dictionary_import_failed">Dictionary import failed: %1$s</string>
+
+    <!-- NSReader learning: word detail paging, definitions, pronunciation, in-app lookup -->
+    <string name="learning_previous_word">◀ Previous</string>
+    <string name="learning_next_word">Next ▶</string>
+    <string name="learning_speak">Pronounce</string>
+    <string name="learning_definition">Definition</string>
+    <string name="learning_translation">Translation</string>
+    <string name="learning_example">Example</string>
+    <string name="learning_lookup">Lookup</string>
+    <string name="learning_lookup_hint">Enter a word to look up</string>
+    <string name="learning_lookup_action">Look up</string>
+    <string name="learning_lookup_no_result">No local dictionary entry. Try importing a word list or use Eudic.</string>
+    <string name="learning_add_to_words">Add to words</string>
 </resources>
