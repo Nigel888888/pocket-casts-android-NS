@@ -3108,6 +3108,7 @@
     <string name="learning_quote_saved">Quote saved</string>
     <string name="learning_already_saved">Already saved</string>
     <string name="learning_save_failed">Could not save</string>
+    <string name="learning_export">Export</string>
     <string name="learning_export_anki">Anki</string>
     <string name="learning_export_plain">Export</string>
     <string name="learning_export_result">Exported text</string>
@@ -3139,8 +3140,8 @@
     <string name="lookup_mode_local_only">Local dictionary only</string>
     <string name="lookup_dictionary">Local dictionary</string>
     <string name="lookup_dictionary_status">%1$d entries loaded</string>
-    <string name="lookup_dictionary_hint">Import a UTF-8 TSV file: one "word  TAB  meaning" per line, or one JSON object per line with "word" and "meaning" keys.</string>
-    <string name="lookup_import_dictionary">Import TSV/JSON</string>
+    <string name="lookup_dictionary_hint">Import an Eudic/Mdict .mdx dictionary file. Encrypted dictionaries and LZO/zstd-compressed files are not supported.</string>
+    <string name="lookup_import_dictionary">Import .mdx</string>
     <string name="lookup_clear_dictionary">Clear</string>
     <string name="lookup_eudic_unavailable">Eudic is not installed</string>
     <string name="lookup_dictionary_imported">Imported %1$d entries</string>
@@ -3156,6 +3157,6 @@
     <string name="learning_lookup">Lookup</string>
     <string name="learning_lookup_hint">Enter a word to look up</string>
     <string name="learning_lookup_action">Look up</string>
-    <string name="learning_lookup_no_result">No local dictionary entry. Try importing a word list or use Eudic.</string>
+    <string name="learning_lookup_no_result">No local dictionary entry. Try importing an .mdx dictionary or use Eudic.</string>
     <string name="learning_add_to_words">Add to words</string>
 </resources>

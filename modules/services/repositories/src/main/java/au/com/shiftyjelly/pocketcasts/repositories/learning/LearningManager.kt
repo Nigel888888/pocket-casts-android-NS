@@ -64,6 +64,7 @@ interface LearningManager {
     suspend fun exportVocabularyCsv(): String
     suspend fun exportQuotesPlain(): String
     suspend fun exportQuotesClippings(): String
+    suspend fun exportQuotesAnki(): String
 
     // AI explanation configuration (values are stored in private prefs, never in source)
     val aiEndpoint: String

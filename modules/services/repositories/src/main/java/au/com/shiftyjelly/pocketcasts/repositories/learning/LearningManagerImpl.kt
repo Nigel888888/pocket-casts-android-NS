@@ -126,7 +126,11 @@ class LearningManagerImpl @Inject constructor(
             items.forEach { item ->
                 val front = item.word
                 val back = buildString {
-                    if (item.definition.isNotBlank()) append(item.definition)
+                    if (item.phonetic.isNotBlank()) append('/').append(item.phonetic.trim('/')).append('/')
+                    if (item.definition.isNotBlank()) {
+                        if (isNotBlank()) append('\n')
+                        append(item.definition)
+                    }
                     if (item.translation.isNotBlank()) {
                         if (isNotBlank()) append('\n')
                         append(item.translation)
@@ -187,6 +191,31 @@ class LearningManagerImpl @Inject constructor(
                 append(item.text).append('\n')
                 if (item.aiTranslation.isNotBlank()) append('\n').append(item.aiTranslation).append('\n')
                 append("==========\n\n")
+            }
+        }
+    }
+
+    override suspend fun exportQuotesAnki(): String {
+        val items = getAllQuotes()
+        if (items.isEmpty()) return ""
+        // Anki "Basic" note type: Front (sentence) <TAB> Back (AI Explain sections) <TAB> Source.
+        return buildString {
+            items.forEach { item ->
+                val front = item.text
+                val back = buildString {
+                    if (item.aiParaphrase.isNotBlank()) {
+                        append("Paraphrase: ").append(item.aiParaphrase)
+                    }
+                    if (item.aiTranslation.isNotBlank() || item.translation.isNotBlank()) {
+                        if (isNotBlank()) append('\n')
+                        append("Translation: ").append(item.aiTranslation.ifBlank { item.translation })
+                    }
+                    if (item.aiLanguagePoints.isNotBlank()) {
+                        if (isNotBlank()) append('\n')
+                        append("Language Points: ").append(item.aiLanguagePoints)
+                    }
+                }
+                append(anki(front)).append('\t').append(anki(back)).append('\t').append(anki(item.sourceTitle)).append('\n')
             }
         }
     }

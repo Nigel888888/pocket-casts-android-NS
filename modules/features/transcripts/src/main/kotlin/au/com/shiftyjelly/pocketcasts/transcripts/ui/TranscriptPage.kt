@@ -137,8 +137,10 @@ fun TranscriptPage(
                     .fillMaxWidth(),
             ) {
                 val tapScope = rememberCoroutineScope()
+                // NSReader: tap-to-seek is always available for a loaded transcript; no
+                // FeatureFlag gate and no requirement that the transcript episode is playing.
                 val tapToSeekHandler: ((TranscriptEntry, Int) -> Unit)? =
-                    if (FeatureFlag.isEnabled(Feature.SYNCED_TRANSCRIPTS) && uiState.isTapToSeekAvailable && viewModel != null) {
+                    if (uiState.isTapToSeekAvailable && viewModel != null) {
                         { entry, index ->
                             val applySeek = { seekTarget: Int ->
                                 // Hold the tapped row lit until fingerprinting catches up to the seek.

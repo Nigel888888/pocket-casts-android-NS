@@ -239,14 +239,15 @@ class TranscriptViewModel @AssistedInject constructor(
         if (!currentState.isTapToSeekAvailable) return TapSeekResult.Unavailable
 
         val episodeUuid = currentState.transcriptEpisodeUuid ?: return TapSeekResult.Unavailable
+        // NSReader: prefer the accurate fingerprint mapping when a synced transcript is active;
+        // otherwise seek straight to the cue timestamp. This makes author-provided VTT/SRT
+        // captions tappable too — tap-to-seek is no longer limited to generated transcripts.
         val densePlayback = if (currentState.isSyncedActive) {
             fingerprintTimingManager.densePlaybackTime(episodeUuid, textEntry.startTimeMs.milliseconds)
         } else {
             null
         }
-        if (densePlayback == null) return TapSeekResult.Resolving
-
-        val seekTimeMs = densePlayback.inWholeMilliseconds.toInt()
+        val seekTimeMs = (densePlayback?.inWholeMilliseconds ?: textEntry.startTimeMs).toInt()
         performTapSeek(seekTimeMs)
         return TapSeekResult.Seeked(seekTimeMs)
     }
@@ -818,10 +819,11 @@ data class UiState(
 
     val isGeneratedTextTranscript get() = ((transcriptState as? TranscriptState.Loaded)?.transcript as? Transcript.Text)?.isGenerated == true
 
-    val isTapToSeekAvailable get() = isGeneratedTextTranscript &&
+    // NSReader: any loaded text transcript (author-provided or generated) is tappable, and it
+    // does not have to be the episode currently playing — tapping a line seeks playback to it.
+    val isTapToSeekAvailable get() = isTextTranscriptLoaded &&
         !isPaywallVisible &&
-        transcriptEpisodeUuid != null &&
-        transcriptEpisodeUuid == playingEpisodeUuid
+        transcriptEpisodeUuid != null
 
     // Passages only exist against the generated transcript, which needs the fingerprint mapping
     // (playing + synced) to place the bookmark on the audio.

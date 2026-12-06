@@ -255,9 +255,9 @@ class LearningViewModel @Inject constructor(
         }
     }
 
-    fun exportVocabulary(anki: Boolean) {
+    fun exportVocabulary() {
         viewModelScope.launch {
-            val text = if (anki) learningManager.exportVocabularyAnki() else learningManager.exportVocabularyCsv()
+            val text = learningManager.exportVocabularyAnki()
             if (text.isBlank()) {
                 toast("Nothing to export")
             } else {
@@ -266,9 +266,9 @@ class LearningViewModel @Inject constructor(
         }
     }
 
-    fun exportQuotes(clippings: Boolean) {
+    fun exportQuotes() {
         viewModelScope.launch {
-            val text = if (clippings) learningManager.exportQuotesClippings() else learningManager.exportQuotesPlain()
+            val text = learningManager.exportQuotesAnki()
             if (text.isBlank()) {
                 toast("Nothing to export")
             } else {

@@ -200,14 +200,12 @@ private fun VocabularyList(
     onQuery: (String) -> Unit,
     onToggleStarred: () -> Unit,
     onOpen: (String) -> Unit,
-    onExport: (Boolean) -> Unit,
+    onExport: () -> Unit,
 ) {
     Column {
         SearchAndFilter(query, starredOnly, onQuery, onToggleStarred)
         Row(modifier = Modifier.padding(horizontal = 12.dp)) {
-            Button(onClick = { onExport(true) }) { Text(stringResource(LR.string.learning_export_anki)) }
-            Spacer(Modifier.width(8.dp))
-            OutlinedButton(onClick = { onExport(false) }) { Text("CSV") }
+            Button(onClick = onExport) { Text(stringResource(LR.string.learning_export)) }
         }
         Spacer(Modifier.height(8.dp))
         LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -249,14 +247,12 @@ private fun QuotesList(
     onQuery: (String) -> Unit,
     onToggleStarred: () -> Unit,
     onOpen: (String) -> Unit,
-    onExport: (Boolean) -> Unit,
+    onExport: () -> Unit,
 ) {
     Column {
         SearchAndFilter(query, starredOnly, onQuery, onToggleStarred)
         Row(modifier = Modifier.padding(horizontal = 12.dp)) {
-            Button(onClick = { onExport(false) }) { Text(stringResource(LR.string.learning_export_plain)) }
-            Spacer(Modifier.width(8.dp))
-            OutlinedButton(onClick = { onExport(true) }) { Text("Clippings") }
+            Button(onClick = onExport) { Text(stringResource(LR.string.learning_export)) }
         }
         Spacer(Modifier.height(8.dp))
         LazyColumn(modifier = Modifier.fillMaxSize()) {

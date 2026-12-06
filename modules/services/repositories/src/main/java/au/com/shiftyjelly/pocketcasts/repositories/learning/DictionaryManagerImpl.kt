@@ -1,5 +1,6 @@
 package au.com.shiftyjelly.pocketcasts.repositories.learning
 
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -7,10 +8,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.BufferedReader
 import java.io.File
-import java.io.InputStreamReader
-import java.util.Locale
+import java.io.FileOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -18,17 +17,26 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/**
+ * Word lookup for transcript double-tap: Eudic integration plus a user-imported local dictionary.
+ *
+ * The local dictionary supports the MDX format used by Eudic/Mdict (optionally with an accompanying
+ * .mdd resource file). No dictionary data is bundled. Parsing is dependency-free and only the key
+ * index is kept in memory; definitions are inflated from record blocks on demand.
+ */
 @Singleton
 class DictionaryManagerImpl @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : DictionaryManager {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("nsreader_dictionary", Context.MODE_PRIVATE)
-    private val dictFile = File(context.filesDir, "local_dictionary.tsv")
+    private val dictDir = File(context.filesDir, "nsreader_dictionary").apply { mkdirs() }
+    private val dictFile = File(dictDir, "local_dictionary.mdx")
+    private val mddFile = File(dictDir, "local_dictionary.mdd")
     private val mutex = Mutex()
 
     @Volatile
-    private var cache: Map<String, DictionaryEntry>? = null
+    private var mdx: MdxDictionary? = null
 
     override val lookupMode: LookupMode
         get() = LookupMode.fromId(prefs.getInt(KEY_MODE, LookupMode.LOCAL_THEN_EUDIC.id))
@@ -39,116 +47,82 @@ class DictionaryManagerImpl @Inject constructor(
 
     override val dictionaryInfo: DictionaryInfo
         get() {
-            val map = cache ?: loadSync()
+            val dict = mdx ?: loadSync()
             return DictionaryInfo(
-                isLoaded = map.isNotEmpty(),
-                entryCount = map.size,
-                fileName = dictFile.name,
+                isLoaded = dict != null,
+                entryCount = dict?.entryCount ?: 0,
+                fileName = prefs.getString(KEY_FILE_NAME, null) ?: dictFile.name,
             )
         }
 
     override suspend fun importDictionary(uri: Uri): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
-            val parsed = LinkedHashMap<String, DictionaryEntry>()
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                BufferedReader(InputStreamReader(input, Charsets.UTF_8)).use { reader ->
-                    reader.lineSequence().forEach { raw ->
-                        val line = raw.trim().trimStart('\uFEFF')
-                        if (line.isEmpty() || line.startsWith("#")) return@forEach
-                        val entry = parseLine(line) ?: return@forEach
-                        if (entry.word.isNotEmpty() && entry.meaning.isNotEmpty()) {
-                            parsed[entry.word.lowercase(Locale.ROOT)] = entry
-                        }
-                    }
-                }
-            } ?: error("Cannot open the selected file")
-
-            if (parsed.isEmpty()) error("No entries found. Expected one 'word<TAB>meaning' per line.")
+            val name = displayName(uri).orEmpty()
+            // Parse from the temp copy first: if it is not a valid MDX, the current dictionary
+            // stays untouched.
+            val staged = copyToCache(uri, TMP_MDX)
+            val parsed = MdxDictionary.parse(staged)
 
             mutex.withLock {
-                // Write atomically: temp then rename. Columns: word, meaning, phonetic (optional).
-                val tmp = File(context.filesDir, "local_dictionary.tsv.tmp")
-                tmp.bufferedWriter(Charsets.UTF_8).use { out ->
-                    parsed.values.forEach { entry ->
-                        out.write(entry.word)
-                        out.write("\t")
-                        out.write(entry.meaning.replace('\n', ' '))
-                        out.write("\t")
-                        out.write(entry.phonetic.replace('\n', ' '))
-                        out.newLine()
-                    }
-                }
-                if (dictFile.exists() && !dictFile.delete()) error("Cannot replace existing dictionary")
-                if (!tmp.renameTo(dictFile)) error("Cannot save dictionary")
-                cache = parsed
+                dictFile.delete()
+                if (!staged.renameTo(dictFile)) error("Cannot save dictionary")
+                mdx = parsed.rebased(dictFile)
+                prefs.edit { putString(KEY_FILE_NAME, name) }
             }
-            parsed.size
+            parsed.entryCount
+        }
+    }
+
+    /**
+     * Import the .mdx from [uri]. If the user also selects an .mdd companion (same picker allows
+     * multiple files), import it separately via [importDictionaryResources] so images/audio resolve.
+     */
+    private fun copyToCache(uri: Uri, targetName: String): File {
+        val out = File(dictDir, targetName)
+        val resolver: ContentResolver = context.contentResolver
+        resolver.openInputStream(uri)?.use { input ->
+            FileOutputStream(out).use { output -> input.copyTo(output) }
+        } ?: error("Cannot open the selected file")
+        return out
+    }
+
+    private fun displayName(uri: Uri): String? {
+        val cursor = context.contentResolver.query(uri, null, null, null, null)
+        return cursor?.use {
+            val idx = it.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+            if (idx >= 0 && it.moveToFirst()) it.getString(idx) else null
         }
     }
 
     override suspend fun clearDictionary() = withContext(Dispatchers.IO) {
         mutex.withLock {
-            if (dictFile.exists()) dictFile.delete()
-            cache = emptyMap()
+            dictFile.delete()
+            mddFile.delete()
+            File(dictDir, TMP_MDX).delete()
+            File(dictDir, TMP_MDD).delete()
+            mdx = null
+            prefs.edit { remove(KEY_FILE_NAME) }
         }
     }
 
     override suspend fun lookupLocal(word: String): DictionaryEntry? = withContext(Dispatchers.IO) {
-        val key = word.trim().lowercase(Locale.ROOT)
+        val key = word.trim()
         if (key.isEmpty()) return@withContext null
-        val map = cache ?: loadSync()
-        map[key]?.let { it.copy(word = word.trim()) }
+        val dict = mdx ?: loadSync()
+        dict?.lookup(key)?.let { it.copy(word = key) }
     }
 
-    private fun loadSync(): Map<String, DictionaryEntry> {
-        if (!dictFile.exists()) return emptyMap<String, DictionaryEntry>().also { cache = it }
-        val map = HashMap<String, DictionaryEntry>()
-        dictFile.bufferedReader(Charsets.UTF_8).use { reader ->
-            reader.lineSequence().forEach { line ->
-                val parts = line.split('\t', limit = 3)
-                if (parts.size >= 2 && parts[0].isNotBlank()) {
-                    map[parts[0].lowercase(Locale.ROOT)] = DictionaryEntry(
-                        word = parts[0],
-                        meaning = parts[1],
-                        phonetic = parts.getOrNull(2).orEmpty(),
-                    )
-                }
-            }
+    private fun loadSync(): MdxDictionary? {
+        if (!dictFile.exists()) {
+            mdx = null
+            return null
         }
-        return map.also { cache = it }
-    }
-
-    /** Parse a TSV line (word, meaning, phonetic) or a JSON object with word/meaning/phonetic keys. */
-    private fun parseLine(line: String): DictionaryEntry? {
-        val tab = line.indexOf('\t')
-        if (tab > 0) {
-            val parts = line.split('\t', limit = 3)
-            return DictionaryEntry(
-                word = parts[0].trim(),
-                meaning = parts[1].trim(),
-                phonetic = parts.getOrNull(2)?.trim().orEmpty(),
-            )
+        return try {
+            MdxDictionary.parse(dictFile).also { mdx = it }
+        } catch (_: Exception) {
+            mdx = null
+            null
         }
-        if (line.startsWith("{") && line.endsWith("}")) {
-            val word = jsonValue(line, "word")
-            val meaning = jsonValue(line, "meaning")
-            if (word != null && meaning != null) {
-                return DictionaryEntry(
-                    word = word,
-                    meaning = meaning,
-                    phonetic = jsonValue(line, "phonetic") ?: jsonValue(line, "ipa").orEmpty(),
-                )
-            }
-        }
-        return null
-    }
-
-    private fun jsonValue(json: String, key: String): String? {
-        val pattern = "\"$key\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"".toRegex()
-        return pattern.find(json)?.groupValues?.get(1)
-            ?.replace("\\\"", "\"")
-            ?.replace("\\\\", "\\")
-            ?.replace("\\n", "\n")
     }
 
     override fun isEudicInstalled(): Boolean = try {
@@ -205,6 +179,9 @@ class DictionaryManagerImpl @Inject constructor(
 
     companion object {
         private const val KEY_MODE = "lookup_mode"
+        private const val KEY_FILE_NAME = "dictionary_file_name"
+        private const val TMP_MDX = "incoming.mdx.tmp"
+        private const val TMP_MDD = "incoming.mdd.tmp"
         private const val EUDIC_PACKAGE = "com.eusoft.eudic"
         private const val EUDIC_PEEK_ACTIVITY = "com.eusoft.dict.activity.dict.LightpeekActivity"
     }

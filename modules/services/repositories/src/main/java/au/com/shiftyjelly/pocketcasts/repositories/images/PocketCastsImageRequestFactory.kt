@@ -40,8 +40,9 @@ data class PocketCastsImageRequestFactory(
 
     fun createForPodcast(
         podcastUuid: String?,
+        artworkUrl: String? = null,
         onSuccess: () -> Unit = {},
-    ) = create(RequestType.Podcast(podcastUuid), onSuccess)
+    ) = create(RequestType.Podcast(podcastUuid, artworkUrl), onSuccess)
 
     fun createForFileOrUrl(
         filePathOrUrl: String,
@@ -51,7 +52,7 @@ data class PocketCastsImageRequestFactory(
     fun create(
         podcast: PodcastEntity,
         onSuccess: () -> Unit = {},
-    ) = create(RequestType.Podcast(podcast.uuid), onSuccess)
+    ) = create(RequestType.Podcast(podcast.uuid, podcast.thumbnailUrl), onSuccess)
 
     fun create(
         episode: BaseEpisode,
@@ -92,7 +93,14 @@ data class PocketCastsImageRequestFactory(
         is RequestType.FileOrUrl -> filePathOrUrl
     }
 
-    private fun RequestType.Podcast.data(context: Context) = podcastUuid?.let { podcastArtworkUrl(context, it) } ?: placeholderId
+    private fun RequestType.Podcast.data(context: Context): Any {
+        // NSReader: prefer the RSS/server-provided thumbnail URL (works for self-hosted and
+        // catalogue-external feeds that the static CDN has no artwork for). Fall back to the
+        // classic static CDN URL when no thumbnail is available.
+        val thumb = artworkUrl?.takeIf { it.isNotBlank() }
+        if (thumb != null) return thumb
+        return podcastUuid?.let { podcastArtworkUrl(context, it) } ?: placeholderId
+    }
 
     private fun RequestType.PodcastEpisode.data(context: Context) = if (useEpisodeArtwork) {
         episode.imageUrl ?: EpisodeFileMetadata.artworkCacheFile(context, episode.uuid).takeIf(File::exists) ?: episode.podcastArtworkUrl(context)
@@ -130,6 +138,18 @@ data class PocketCastsImageRequestFactory(
     private fun RequestType.listener(context: Context, onSuccess: () -> Unit): ImageRequest.Listener? = when (this) {
         is RequestType.PodcastEpisode -> RetryWithPodcastListener(episode.podcastArtworkUrl(context), onSuccess)
 
+        is RequestType.Podcast -> {
+            // NSReader: if the RSS thumbnail fails, retry once with the static CDN URL.
+            val fallback = podcastUuid?.let { podcastArtworkUrl(context, it) }
+            if (fallback != null && artworkUrl?.takeIf { it.isNotBlank() } != null) {
+                RetryWithPodcastListener(fallback, onSuccess)
+            } else {
+                object : ImageRequest.Listener {
+                    override fun onSuccess(request: ImageRequest, result: SuccessResult) = onSuccess()
+                }
+            }
+        }
+
         else -> object : ImageRequest.Listener {
             override fun onSuccess(request: ImageRequest, result: SuccessResult) = onSuccess()
         }
@@ -145,7 +165,7 @@ data class PocketCastsImageRequestFactory(
 fun ImageRequest.loadInto(view: ImageView) = context.imageLoader.enqueue(newBuilder().target(view).build())
 
 private sealed interface RequestType {
-    data class Podcast(val podcastUuid: String?) : RequestType
+    data class Podcast(val podcastUuid: String?, val artworkUrl: String? = null) : RequestType
     data class PodcastEpisode(val episode: PodcastEpisodeEntity, val useEpisodeArtwork: Boolean) : RequestType
     data class UserEpisode(val episode: UserEpisodeEntity, val useEpisodeArtwork: Boolean) : RequestType
     data class FileOrUrl(val filePathOrUrl: String) : RequestType
