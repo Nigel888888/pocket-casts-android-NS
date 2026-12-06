@@ -71,7 +71,7 @@ class DictionaryManagerImpl @Inject constructor(
                 tmp.bufferedWriter(Charsets.UTF_8).use { out ->
                     parsed.forEach { (word, meaning) ->
                         out.write(word)
-                        out.write('\t')
+                        out.write("\t")
                         out.write(meaning.replace('\n', ' '))
                         out.newLine()
                     }
@@ -99,7 +99,7 @@ class DictionaryManagerImpl @Inject constructor(
     }
 
     private fun loadSync(): Map<String, String> {
-        if (!dictFile.exists()) return emptyMap().also { cache = it }
+        if (!dictFile.exists()) return emptyMap<String, String>().also { cache = it }
         val map = HashMap<String, String>()
         dictFile.bufferedReader(Charsets.UTF_8).use { reader ->
             reader.lineSequence().forEach { line ->
