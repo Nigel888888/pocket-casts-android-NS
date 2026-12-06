@@ -332,8 +332,8 @@ private fun LookupPanel(
                         Button(onClick = viewModel::saveLookupResult) {
                             Text(stringResource(LR.string.learning_add_to_words))
                         }
-                        IconButton(onClick = { viewModel.speakWord(result.word) }) {
-                            Icon(Icons.Filled.VolumeUp, contentDescription = stringResource(LR.string.learning_speak))
+                        OutlinedButton(onClick = { viewModel.speakWord(result.word) }) {
+                            Text(stringResource(LR.string.learning_speak))
                         }
                     }
                 }
@@ -433,8 +433,8 @@ private fun WordDetail(uuid: String, viewModel: LearningViewModel, busy: Boolean
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(item.word, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(12.dp))
-                IconButton(onClick = { viewModel.speakWord(item.word) }) {
-                    Icon(Icons.Filled.VolumeUp, contentDescription = stringResource(LR.string.learning_speak))
+                OutlinedButton(onClick = { viewModel.speakWord(item.word) }) {
+                    Text(stringResource(LR.string.learning_speak))
                 }
             }
             if (item.phonetic.isNotBlank()) {
