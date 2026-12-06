@@ -104,6 +104,10 @@ class PodcastsViewModel @AssistedInject constructor(
                     else -> podcastManager.observePodcastsSortedByLatestEpisode()
                 }
             }
+            // NSReader: fill missing artwork from the newest episode's feed image. Podcasts added
+            // from an external/self-hosted RSS feed have no Pocket Casts CDN artwork, but their
+            // episodes carry the real itunes:image URL. Use it so the home grid shows the cover.
+            .map { podcasts -> podcasts.withFeedArtwork() }
 
         val foldersFlow: Flow<List<FolderItem.Folder>> = folderManager.observeFolders()
             .flatMapLatest { folders ->
@@ -118,7 +122,7 @@ class PodcastsViewModel @AssistedInject constructor(
                     val folderPodcasts = filteredFolders.map { folder ->
                         podcastManager
                             .observePodcastsSortedByUserChoice(folder)
-                            .map { podcasts -> FolderItem.Folder(folder, podcasts) }
+                            .map { podcasts -> FolderItem.Folder(folder, podcasts.withFeedArtwork()) }
                     }
                     combine(folderPodcasts) { array -> array.toList() }
                 }
@@ -148,6 +152,24 @@ class PodcastsViewModel @AssistedInject constructor(
 
     private fun List<Podcast>.withoutHidden(hiddenPodcastUuids: Set<String>): List<Podcast> {
         return if (hiddenPodcastUuids.isEmpty()) this else filterNot { it.uuid in hiddenPodcastUuids }
+    }
+
+    /**
+     * NSReader: for podcasts without a server thumbnail (external/self-hosted RSS feeds), use the
+     * newest episode's feed image as the podcast artwork. Written into a copy so the DAO entity is
+     * not mutated; the image request factory already prefers thumbnailUrl over the static CDN.
+     */
+    private suspend fun List<Podcast>.withFeedArtwork(): List<Podcast> = withContext(Dispatchers.IO) {
+        map { podcast ->
+            if (podcast.thumbnailUrl.isNullOrBlank()) {
+                val imageUrl = episodeManager
+                    .findEpisodesByPodcastOrderedByPublishDate(podcast)
+                    .firstNotNullOfOrNull { it.imageUrl?.takeIf { url -> url.isNotBlank() } }
+                if (imageUrl != null) podcast.copy(thumbnailUrl = imageUrl) else podcast
+            } else {
+                podcast
+            }
+        }
     }
 
     private fun buildUiState(
