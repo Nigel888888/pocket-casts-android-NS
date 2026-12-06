@@ -77,8 +77,13 @@ internal fun TranscriptLines(
     onSaveQuoteText: ((String) -> Unit)? = null,
     onWordDoubleTap: ((String) -> Unit)? = null,
 ) {
-    val customMenuItems = remember(onBookmarkText != null, onSaveWordText != null, onSaveQuoteText != null) {
+    val customMenuItems = remember(onBookmarkText != null, onSaveWordText != null, onSaveQuoteText != null, onWordDoubleTap != null) {
         buildList {
+            // NSReader: long-press selection can look up the selected word in the local
+            // dictionary / Eudic, opening the same lookup panel as double-tap.
+            if (onWordDoubleTap != null) {
+                add(CustomMenuItemOption.Lookup)
+            }
             if (onBookmarkText != null) {
                 add(CustomMenuItemOption.Bookmark)
             }
@@ -107,6 +112,7 @@ internal fun TranscriptLines(
             onBookmarkText = onBookmarkText,
             onSaveWordText = onSaveWordText,
             onSaveQuoteText = onSaveQuoteText,
+            onLookupText = onWordDoubleTap,
         ) {
             SelectionContainer {
                 FadedLazyColumn(

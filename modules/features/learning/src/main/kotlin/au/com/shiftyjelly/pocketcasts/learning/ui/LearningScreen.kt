@@ -374,6 +374,23 @@ private fun LookupPanel(
             color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
             modifier = Modifier.padding(top = 4.dp),
         )
+        if (state.dictionaries.isNotEmpty()) {
+            Text(stringResource(LR.string.lookup_select_dictionary), fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+            state.dictionaries.forEach { dict ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().clickable { viewModel.selectDictionary(dict.id) }.padding(vertical = 6.dp),
+                ) {
+                    RadioButton(selected = dict.id == state.activeDictionaryId, onClick = { viewModel.selectDictionary(dict.id) })
+                    Text(dict.displayName, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { viewModel.removeDictionary(dict.id) }) {
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(LR.string.lookup_remove_dictionary))
+                    }
+                }
+            }
+        } else {
+            Text(stringResource(LR.string.lookup_no_dictionary), fontSize = 12.sp, color = MaterialTheme.colors.onSurface.copy(alpha = 0.5f), modifier = Modifier.padding(top = 4.dp))
+        }
         Text(
             stringResource(LR.string.lookup_dictionary_hint),
             fontSize = 12.sp,

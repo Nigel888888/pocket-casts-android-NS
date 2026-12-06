@@ -151,6 +151,8 @@ class TranscriptFragment : BaseDialogFragment() {
                 onSetLookupMode = viewModel::setLookupMode,
                 onImportDictionary = { dictionaryPicker.launch("*/*") },
                 onClearDictionary = viewModel::clearDictionary,
+                onSelectDictionary = viewModel::selectDictionary,
+                onRemoveDictionary = viewModel::removeDictionary,
                 toolbarTrailingContent = { toolbarColors ->
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

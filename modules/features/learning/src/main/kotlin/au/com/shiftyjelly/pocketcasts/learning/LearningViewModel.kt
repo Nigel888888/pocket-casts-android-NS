@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import au.com.shiftyjelly.pocketcasts.repositories.learning.DictionaryManager
 import au.com.shiftyjelly.pocketcasts.repositories.learning.DictionaryEntry
+import au.com.shiftyjelly.pocketcasts.repositories.learning.DictionaryMeta
 import au.com.shiftyjelly.pocketcasts.repositories.learning.LearningManager
 import au.com.shiftyjelly.pocketcasts.repositories.learning.LookupMode
 import au.com.shiftyjelly.pocketcasts.repositories.learning.ReviewGrade
@@ -41,6 +42,8 @@ data class WordLookupUiState(
     val mode: LookupMode = LookupMode.LOCAL_THEN_EUDIC,
     val eudicInstalled: Boolean = false,
     val entryCount: Int = 0,
+    val dictionaries: List<DictionaryMeta> = emptyList(),
+    val activeDictionaryId: String? = null,
     val busy: Boolean = false,
 )
 
@@ -102,7 +105,29 @@ class LearningViewModel @Inject constructor(
             mode = dictionaryManager.lookupMode,
             eudicInstalled = dictionaryManager.isEudicInstalled(),
             entryCount = dictionaryManager.dictionaryInfo.entryCount,
+            dictionaries = dictionaryManager.dictionaries,
+            activeDictionaryId = dictionaryManager.activeDictionaryId,
         )
+    }
+
+    fun selectDictionary(id: String) {
+        dictionaryManager.setActiveDictionary(id)
+        refreshLookupMeta()
+        // Re-run the current query against the newly selected dictionary.
+        val word = _lookup.value.query.trim()
+        if (word.isNotEmpty()) {
+            viewModelScope.launch {
+                _lookup.value = _lookup.value.copy(result = dictionaryManager.lookupLocal(word))
+            }
+        }
+    }
+
+    fun removeDictionary(id: String) {
+        viewModelScope.launch {
+            dictionaryManager.removeDictionary(id)
+            refreshLookupMeta()
+            toast("Dictionary removed")
+        }
     }
 
     fun setLookupQuery(value: String) {
@@ -117,6 +142,18 @@ class LearningViewModel @Inject constructor(
             _lookup.value = _lookup.value.copy(busy = true)
             val result = dictionaryManager.lookupLocal(word)
             _lookup.value = _lookup.value.copy(result = result, busy = false)
+            // NSReader: looking up a word automatically records it into the vocabulary list
+            // (with definition + phonetic from the active dictionary) so it can be reviewed later.
+            val headword = result?.word?.trim()?.takeIf { it.isNotEmpty() } ?: word
+            learningManager.saveWord(
+                word = headword,
+                sourceEpisodeUuid = "",
+                sourcePodcastUuid = "",
+                sourceTitle = "",
+                definition = result?.meaning.orEmpty(),
+                phonetic = result?.phonetic.orEmpty(),
+                exampleSentence = "",
+            )
         }
         if (_lookup.value.mode == LookupMode.EUDIC_PEEK || _lookup.value.mode == LookupMode.EUDIC_APP) {
             openLookupInEudic(usePeek = _lookup.value.mode == LookupMode.EUDIC_PEEK)

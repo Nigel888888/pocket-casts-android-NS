@@ -26,16 +26,25 @@ data class DictionaryEntry(
     val phonetic: String = "",
 )
 
-/** Status of the user-imported local dictionary. */
+/** Status of the currently active local dictionary. */
 data class DictionaryInfo(
     val isLoaded: Boolean,
     val entryCount: Int,
     val fileName: String,
 )
 
+/** One imported dictionary in the local library. */
+data class DictionaryMeta(
+    val id: String,
+    val displayName: String,
+    val entryCount: Int,
+)
+
 /**
- * Word lookup for transcript double-tap: Eudic integration and a lightweight user-imported
- * local dictionary. No dictionary data is bundled — the user imports their own word list.
+ * Word lookup for transcript double-tap: Eudic integration and user-imported local dictionaries.
+ *
+ * Multiple MDX dictionaries can be imported; one is active at a time for local lookups. No
+ * dictionary data is bundled — the user imports their own files.
  */
 interface DictionaryManager {
     val lookupMode: LookupMode
@@ -43,13 +52,23 @@ interface DictionaryManager {
 
     val dictionaryInfo: DictionaryInfo
 
-    /** Import a UTF-8 TSV/JSON word list (one "word<TAB>meaning" per line). Returns entry count. */
+    /** All imported local dictionaries, most recently imported first. */
+    val dictionaries: List<DictionaryMeta>
+
+    /** Id of the currently active dictionary, or null when none is imported. */
+    val activeDictionaryId: String?
+    fun setActiveDictionary(id: String)
+
+    /** Import an .mdx dictionary. Returns the number of entries imported. */
     suspend fun importDictionary(uri: Uri): Result<Int>
 
-    /** Remove the imported local dictionary. */
+    /** Remove one imported dictionary by id. */
+    suspend fun removeDictionary(id: String)
+
+    /** Remove all imported dictionaries. */
     suspend fun clearDictionary()
 
-    /** Exact lookup in the local dictionary. */
+    /** Exact lookup in the active local dictionary. */
     suspend fun lookupLocal(word: String): DictionaryEntry?
 
     /**

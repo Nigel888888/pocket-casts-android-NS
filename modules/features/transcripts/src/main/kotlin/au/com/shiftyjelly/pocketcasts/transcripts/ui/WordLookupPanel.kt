@@ -48,6 +48,8 @@ internal fun WordLookupPanel(
     onSetMode: (LookupMode) -> Unit,
     onImportDictionary: () -> Unit,
     onClearDictionary: () -> Unit,
+    onSelectDictionary: (String) -> Unit,
+    onRemoveDictionary: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -85,6 +87,14 @@ internal fun WordLookupPanel(
 
                 // Local meaning
                 val meaning = state.localMeaning
+                if (state.phonetic.isNotBlank()) {
+                    Text(
+                        text = state.phonetic,
+                        fontSize = 14.sp,
+                        color = theme.secondaryText,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                }
                 if (meaning.isNotBlank()) {
                     Text(
                         text = stringResource(LR.string.lookup_local_meaning),
@@ -171,6 +181,48 @@ internal fun WordLookupPanel(
                     color = theme.secondaryText,
                     modifier = Modifier.padding(top = 4.dp),
                 )
+
+                // Dictionary picker: select which imported MDX dictionary is active.
+                if (state.dictionaries.isNotEmpty()) {
+                    Text(
+                        text = stringResource(LR.string.lookup_select_dictionary),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = theme.secondaryText,
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                    state.dictionaries.forEach { dict ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelectDictionary(dict.id) }
+                                .padding(vertical = 6.dp),
+                        ) {
+                            androidx.compose.material.RadioButton(
+                                selected = dict.id == state.activeDictionaryId,
+                                onClick = { onSelectDictionary(dict.id) },
+                            )
+                            Text(
+                                text = dict.displayName,
+                                fontSize = 13.sp,
+                                color = theme.primaryText,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(onClick = { onRemoveDictionary(dict.id) }) {
+                                Icon(Icons.Filled.Close, contentDescription = stringResource(LR.string.lookup_remove_dictionary), tint = theme.secondaryText)
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        text = stringResource(LR.string.lookup_no_dictionary),
+                        fontSize = 12.sp,
+                        color = theme.secondaryText,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+
                 Text(
                     text = stringResource(LR.string.lookup_dictionary_hint),
                     fontSize = 12.sp,

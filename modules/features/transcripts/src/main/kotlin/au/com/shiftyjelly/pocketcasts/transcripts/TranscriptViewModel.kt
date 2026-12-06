@@ -19,6 +19,7 @@ import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.ChapterSeekResult
 import au.com.shiftyjelly.pocketcasts.repositories.fingerprint.FingerprintTimingManager
 import au.com.shiftyjelly.pocketcasts.repositories.learning.DictionaryInfo
 import au.com.shiftyjelly.pocketcasts.repositories.learning.DictionaryManager
+import au.com.shiftyjelly.pocketcasts.repositories.learning.DictionaryMeta
 import au.com.shiftyjelly.pocketcasts.repositories.learning.LearningManager
 import au.com.shiftyjelly.pocketcasts.repositories.learning.LookupMode
 import au.com.shiftyjelly.pocketcasts.repositories.learning.SaveResult
@@ -560,10 +561,26 @@ class TranscriptViewModel @AssistedInject constructor(
             mode = dictionaryManager.lookupMode,
             isEudicInstalled = dictionaryManager.isEudicInstalled(),
             dictionaryInfo = dictionaryManager.dictionaryInfo,
+            dictionaries = dictionaryManager.dictionaries,
+            activeDictionaryId = dictionaryManager.activeDictionaryId,
         )
         viewModelScope.launch {
-            val meaning = dictionaryManager.lookupLocal(trimmed)?.meaning.orEmpty()
-            _lookupState.update { it.copy(localMeaning = meaning) }
+            val entry = dictionaryManager.lookupLocal(trimmed)
+            val meaning = entry?.meaning.orEmpty()
+            _lookupState.update { it.copy(localMeaning = meaning, phonetic = entry?.phonetic.orEmpty()) }
+            // NSReader: looking up a word automatically records it into the vocabulary list
+            // so it is available for review in Words, with definition + phonetic.
+            val uuid = episodeUuid.orEmpty()
+            val episode = uuid.takeIf { it.isNotBlank() }?.let { episodeManager.findByUuid(it) }
+            learningManager.saveWord(
+                word = trimmed,
+                sourceEpisodeUuid = uuid,
+                sourcePodcastUuid = (episode?.podcastUuid ?: podcastUuid).orEmpty(),
+                sourceTitle = episode?.title.orEmpty(),
+                definition = meaning,
+                phonetic = entry?.phonetic.orEmpty(),
+                exampleSentence = "",
+            )
             // Auto-resolve according to the chosen mode.
             when (dictionaryManager.lookupMode) {
                 LookupMode.EUDIC_PEEK -> openInEudic(usePeek = true)
@@ -584,7 +601,39 @@ class TranscriptViewModel @AssistedInject constructor(
             mode = dictionaryManager.lookupMode,
             isEudicInstalled = dictionaryManager.isEudicInstalled(),
             dictionaryInfo = dictionaryManager.dictionaryInfo,
+            dictionaries = dictionaryManager.dictionaries,
+            activeDictionaryId = dictionaryManager.activeDictionaryId,
         )
+    }
+
+    /** Switch the active local dictionary and re-run the current lookup. */
+    fun selectDictionary(id: String) {
+        dictionaryManager.setActiveDictionary(id)
+        viewModelScope.launch {
+            val entry = dictionaryManager.lookupLocal(_lookupState.value.word)
+            _lookupState.update {
+                it.copy(
+                    dictionaries = dictionaryManager.dictionaries,
+                    activeDictionaryId = dictionaryManager.activeDictionaryId,
+                    dictionaryInfo = dictionaryManager.dictionaryInfo,
+                    localMeaning = entry?.meaning.orEmpty(),
+                    phonetic = entry?.phonetic.orEmpty(),
+                )
+            }
+        }
+    }
+
+    fun removeDictionary(id: String) {
+        viewModelScope.launch {
+            dictionaryManager.removeDictionary(id)
+            _lookupState.update {
+                it.copy(
+                    dictionaries = dictionaryManager.dictionaries,
+                    activeDictionaryId = dictionaryManager.activeDictionaryId,
+                    dictionaryInfo = dictionaryManager.dictionaryInfo,
+                )
+            }
+        }
     }
 
     fun lookupInEudic(usePeek: Boolean) {
@@ -610,15 +659,22 @@ class TranscriptViewModel @AssistedInject constructor(
             _lookupState.update { it.copy(busy = true) }
             val result = dictionaryManager.importDictionary(uri)
             _lookupState.update {
-                it.copy(busy = false, dictionaryInfo = dictionaryManager.dictionaryInfo)
+                it.copy(
+                    busy = false,
+                    dictionaryInfo = dictionaryManager.dictionaryInfo,
+                    dictionaries = dictionaryManager.dictionaries,
+                    activeDictionaryId = dictionaryManager.activeDictionaryId,
+                )
             }
             result.fold(
                 onSuccess = { count ->
                     _messages.send(TranscriptMessage.DictionaryImported(count))
                     val word = _lookupState.value.word
                     if (word.isNotBlank()) {
-                        val meaning = dictionaryManager.lookupLocal(word)?.meaning.orEmpty()
-                        _lookupState.update { it.copy(localMeaning = meaning) }
+                        val entry = dictionaryManager.lookupLocal(word)
+                        _lookupState.update {
+                            it.copy(localMeaning = entry?.meaning.orEmpty(), phonetic = entry?.phonetic.orEmpty())
+                        }
                     }
                 },
                 onFailure = { error -> _messages.send(TranscriptMessage.DictionaryImportFailed(error.message.orEmpty())) },
@@ -630,7 +686,13 @@ class TranscriptViewModel @AssistedInject constructor(
         viewModelScope.launch {
             dictionaryManager.clearDictionary()
             _lookupState.update {
-                it.copy(dictionaryInfo = dictionaryManager.dictionaryInfo, localMeaning = "")
+                it.copy(
+                    dictionaryInfo = dictionaryManager.dictionaryInfo,
+                    dictionaries = dictionaryManager.dictionaries,
+                    activeDictionaryId = dictionaryManager.activeDictionaryId,
+                    localMeaning = "",
+                    phonetic = "",
+                )
             }
         }
     }
@@ -790,9 +852,12 @@ sealed interface TranscriptMessage {
 data class LookupUiState(
     val word: String = "",
     val localMeaning: String = "",
+    val phonetic: String = "",
     val mode: LookupMode = LookupMode.LOCAL_THEN_EUDIC,
     val isEudicInstalled: Boolean = false,
     val dictionaryInfo: DictionaryInfo = DictionaryInfo(false, 0, ""),
+    val dictionaries: List<DictionaryMeta> = emptyList(),
+    val activeDictionaryId: String? = null,
     val busy: Boolean = false,
 )
 

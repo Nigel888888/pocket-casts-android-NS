@@ -1138,6 +1138,8 @@ class PlayerHeaderFragment :
                 onSetLookupMode = transcriptViewModel::setLookupMode,
                 onImportDictionary = { dictionaryPicker.launch("*/*") },
                 onClearDictionary = transcriptViewModel::clearDictionary,
+                onSelectDictionary = transcriptViewModel::selectDictionary,
+                onRemoveDictionary = transcriptViewModel::removeDictionary,
                 toolbarTrailingContent = { toolbarColors ->
                     if (state.isTextTranscriptLoaded) {
                         TranscriptShareButton(

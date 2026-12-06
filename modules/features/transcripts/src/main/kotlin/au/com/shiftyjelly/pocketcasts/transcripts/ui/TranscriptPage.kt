@@ -85,6 +85,8 @@ fun TranscriptPage(
     onSetLookupMode: ((au.com.shiftyjelly.pocketcasts.repositories.learning.LookupMode) -> Unit)? = null,
     onImportDictionary: (() -> Unit)? = null,
     onClearDictionary: (() -> Unit)? = null,
+    onSelectDictionary: ((String) -> Unit)? = null,
+    onRemoveDictionary: ((String) -> Unit)? = null,
 ) {
     val theme = rememberTranscriptTheme()
     val listState = rememberLazyListState()
@@ -247,6 +249,8 @@ fun TranscriptPage(
                 onSetMode = { mode -> onSetLookupMode?.invoke(mode) },
                 onImportDictionary = { onImportDictionary?.invoke() },
                 onClearDictionary = { onClearDictionary?.invoke() },
+                onSelectDictionary = { id -> onSelectDictionary?.invoke(id) },
+                onRemoveDictionary = { id -> onRemoveDictionary?.invoke(id) },
                 modifier = Modifier.matchParentSize(),
             )
         }
