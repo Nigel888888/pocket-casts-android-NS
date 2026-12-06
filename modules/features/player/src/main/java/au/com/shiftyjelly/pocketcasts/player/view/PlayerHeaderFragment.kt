@@ -126,6 +126,7 @@ import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingLauncher
 import au.com.shiftyjelly.pocketcasts.settings.onboarding.OnboardingUpgradeSource
 import au.com.shiftyjelly.pocketcasts.transcripts.TranscriptViewModel
 import au.com.shiftyjelly.pocketcasts.transcripts.ui.TranscriptPage
+import au.com.shiftyjelly.pocketcasts.transcripts.ui.TranscriptExportButton
 import au.com.shiftyjelly.pocketcasts.transcripts.ui.TranscriptShareButton
 import au.com.shiftyjelly.pocketcasts.ui.extensions.inPortrait
 import au.com.shiftyjelly.pocketcasts.ui.helper.FragmentHostListener
@@ -1132,6 +1133,7 @@ class PlayerHeaderFragment :
                 onSaveWordText = transcriptViewModel::saveWordFromSelection,
                 onSaveQuoteText = transcriptViewModel::saveQuoteFromSelection,
                 onWordDoubleTap = transcriptViewModel::openWordLookup,
+                onAiExplainText = transcriptViewModel::openAiTool,
                 onDismissLookup = transcriptViewModel::closeWordLookup,
                 onLookupEudic = transcriptViewModel::lookupInEudic,
                 onSaveLookupWord = transcriptViewModel::saveLookupWord,
@@ -1142,10 +1144,16 @@ class PlayerHeaderFragment :
                 onRemoveDictionary = transcriptViewModel::removeDictionary,
                 toolbarTrailingContent = { toolbarColors ->
                     if (state.isTextTranscriptLoaded) {
-                        TranscriptShareButton(
-                            toolbarColors = toolbarColors,
-                            onClick = transcriptViewModel::shareTranscript,
-                        )
+                        Row {
+                            TranscriptExportButton(
+                                toolbarColors = toolbarColors,
+                                onClick = transcriptViewModel::exportTranscriptText,
+                            )
+                            TranscriptShareButton(
+                                toolbarColors = toolbarColors,
+                                onClick = transcriptViewModel::shareTranscript,
+                            )
+                        }
                     }
                 },
             )

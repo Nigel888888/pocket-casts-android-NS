@@ -3116,6 +3116,18 @@
     <string name="learning_quote_detail">Quote</string>
     <string name="learning_not_found">Not found</string>
     <string name="learning_ai_explain">AI Explain</string>
+    <string name="ai_tool_title">AI Tool</string>
+    <string name="ai_tool_sentence_label">Sentence</string>
+    <string name="ai_tool_copy">Copy sentence</string>
+    <string name="ai_tool_open">Open AI tool</string>
+    <string name="ai_tool_hint">Paste the sentence into your AI tool (e.g. Qwen / Bigme GPT), then paste its answer here and save it to Quotes.</string>
+    <string name="ai_tool_answer_hint">Paste the AI answer here…</string>
+    <string name="ai_tool_save">Save to Quotes</string>
+    <string name="ai_tool_copied">Sentence copied</string>
+    <string name="ai_tool_no_app">No app can handle text sharing</string>
+    <string name="ai_tool_saved">Saved to Quotes</string>
+    <string name="transcript_export">Export transcript</string>
+    <string name="transcript_export_failed">Could not export transcript</string>
     <string name="learning_ai_settings">AI Explanation Settings</string>
     <string name="learning_ai_settings_hint">Use any OpenAI-compatible endpoint such as DeepSeek. The key is stored only on this device and is never uploaded.</string>
     <string name="learning_save">Save</string>
@@ -3147,6 +3159,8 @@
     <string name="lookup_no_dictionary">No dictionary available</string>
     <string name="lookup_remove_dictionary">Remove</string>
     <string name="lookup_menu_lookup">Look up word</string>
+    <string name="lookup_menu_ai_explain">AI Explain</string>
+    <string name="lookup_settings_title">Lookup settings</string>
     <string name="lookup_eudic_unavailable">Eudic is not installed</string>
     <string name="lookup_dictionary_imported">Imported %1$d entries</string>
     <string name="lookup_dictionary_import_failed">Dictionary import failed: %1$s</string>

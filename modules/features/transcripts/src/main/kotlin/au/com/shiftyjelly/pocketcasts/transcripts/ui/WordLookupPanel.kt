@@ -22,7 +22,13 @@ import androidx.compose.material.OutlinedButton
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -70,6 +76,8 @@ internal fun WordLookupPanel(
                     .verticalScroll(rememberScrollState())
                     .padding(20.dp),
             ) {
+                var settingsExpanded by remember { mutableStateOf(false) }
+
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = state.word,
@@ -132,110 +140,134 @@ internal fun WordLookupPanel(
                     Text(stringResource(LR.string.learning_save_word))
                 }
 
-                Spacer(Modifier.height(20.dp))
-
-                // Lookup mode
-                Text(
-                    text = stringResource(LR.string.lookup_mode_title),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = theme.primaryText,
-                )
-                val modes = listOf(
-                    LookupMode.LOCAL_THEN_EUDIC to LR.string.lookup_mode_local_then_eudic,
-                    LookupMode.EUDIC_PEEK to LR.string.lookup_mode_eudic_peek,
-                    LookupMode.EUDIC_APP to LR.string.lookup_mode_eudic_app,
-                    LookupMode.LOCAL_ONLY to LR.string.lookup_mode_local_only,
-                )
-                modes.forEach { (mode, labelRes) ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSetMode(mode) }
-                            .padding(vertical = 8.dp),
-                    ) {
-                        androidx.compose.material.RadioButton(
-                            selected = state.mode == mode,
-                            onClick = { onSetMode(mode) },
-                        )
-                        Text(stringResource(labelRes), fontSize = 14.sp, color = theme.primaryText)
-                    }
-                }
-
                 Spacer(Modifier.height(16.dp))
 
-                // Dictionary management
-                Text(
-                    text = stringResource(LR.string.lookup_dictionary),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = theme.primaryText,
-                )
-                Text(
-                    text = stringResource(
-                        LR.string.lookup_dictionary_status,
-                        state.dictionaryInfo.entryCount,
-                    ),
-                    fontSize = 13.sp,
-                    color = theme.secondaryText,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-
-                // Dictionary picker: select which imported MDX dictionary is active.
-                if (state.dictionaries.isNotEmpty()) {
+                // Collapsible settings: lookup mode + local dictionary management.
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { settingsExpanded = !settingsExpanded }
+                        .padding(vertical = 6.dp),
+                ) {
                     Text(
-                        text = stringResource(LR.string.lookup_select_dictionary),
-                        fontSize = 12.sp,
+                        text = stringResource(LR.string.lookup_settings_title),
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = theme.secondaryText,
-                        modifier = Modifier.padding(top = 10.dp),
+                        color = theme.primaryText,
+                        modifier = Modifier.weight(1f),
                     )
-                    state.dictionaries.forEach { dict ->
+                    Icon(
+                        imageVector = if (settingsExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = theme.secondaryText,
+                    )
+                }
+
+                if (settingsExpanded) {
+                    // Lookup mode
+                    Text(
+                        text = stringResource(LR.string.lookup_mode_title),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = theme.primaryText,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    val modes = listOf(
+                        LookupMode.LOCAL_THEN_EUDIC to LR.string.lookup_mode_local_then_eudic,
+                        LookupMode.EUDIC_PEEK to LR.string.lookup_mode_eudic_peek,
+                        LookupMode.EUDIC_APP to LR.string.lookup_mode_eudic_app,
+                        LookupMode.LOCAL_ONLY to LR.string.lookup_mode_local_only,
+                    )
+                    modes.forEach { (mode, labelRes) ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onSelectDictionary(dict.id) }
+                                .clickable { onSetMode(mode) }
                                 .padding(vertical = 6.dp),
                         ) {
                             androidx.compose.material.RadioButton(
-                                selected = dict.id == state.activeDictionaryId,
-                                onClick = { onSelectDictionary(dict.id) },
+                                selected = state.mode == mode,
+                                onClick = { onSetMode(mode) },
                             )
-                            Text(
-                                text = dict.displayName,
-                                fontSize = 13.sp,
-                                color = theme.primaryText,
-                                modifier = Modifier.weight(1f),
-                            )
-                            IconButton(onClick = { onRemoveDictionary(dict.id) }) {
-                                Icon(Icons.Filled.Close, contentDescription = stringResource(LR.string.lookup_remove_dictionary), tint = theme.secondaryText)
-                            }
+                            Text(stringResource(labelRes), fontSize = 14.sp, color = theme.primaryText)
                         }
                     }
-                } else {
+
+                    Spacer(Modifier.height(12.dp))
+
+                    // Dictionary management
                     Text(
-                        text = stringResource(LR.string.lookup_no_dictionary),
+                        text = stringResource(LR.string.lookup_dictionary),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = theme.primaryText,
+                    )
+                    Text(
+                        text = stringResource(
+                            LR.string.lookup_dictionary_status,
+                            state.dictionaryInfo.entryCount,
+                        ),
+                        fontSize = 13.sp,
+                        color = theme.secondaryText,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+
+                    if (state.dictionaries.isNotEmpty()) {
+                        Text(
+                            text = stringResource(LR.string.lookup_select_dictionary),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = theme.secondaryText,
+                            modifier = Modifier.padding(top = 10.dp),
+                        )
+                        state.dictionaries.forEach { dict ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSelectDictionary(dict.id) }
+                                    .padding(vertical = 6.dp),
+                            ) {
+                                androidx.compose.material.RadioButton(
+                                    selected = dict.id == state.activeDictionaryId,
+                                    onClick = { onSelectDictionary(dict.id) },
+                                )
+                                Text(
+                                    text = dict.displayName,
+                                    fontSize = 13.sp,
+                                    color = theme.primaryText,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                IconButton(onClick = { onRemoveDictionary(dict.id) }) {
+                                    Icon(Icons.Filled.Close, contentDescription = stringResource(LR.string.lookup_remove_dictionary), tint = theme.secondaryText)
+                                }
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = stringResource(LR.string.lookup_no_dictionary),
+                            fontSize = 12.sp,
+                            color = theme.secondaryText,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+
+                    Text(
+                        text = stringResource(LR.string.lookup_dictionary_hint),
                         fontSize = 12.sp,
                         color = theme.secondaryText,
                         modifier = Modifier.padding(top = 4.dp),
                     )
-                }
-
-                Text(
-                    text = stringResource(LR.string.lookup_dictionary_hint),
-                    fontSize = 12.sp,
-                    color = theme.secondaryText,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onImportDictionary, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(LR.string.lookup_import_dictionary))
-                    }
-                    OutlinedButton(onClick = onClearDictionary, enabled = state.dictionaryInfo.isLoaded, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(LR.string.lookup_clear_dictionary))
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = onImportDictionary, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(LR.string.lookup_import_dictionary))
+                        }
+                        OutlinedButton(onClick = onClearDictionary, enabled = state.dictionaryInfo.isLoaded, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(LR.string.lookup_clear_dictionary))
+                        }
                     }
                 }
             }

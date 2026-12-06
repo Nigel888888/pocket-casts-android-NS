@@ -79,6 +79,7 @@ fun TranscriptPage(
     onSaveWordText: ((String) -> Unit)? = null,
     onSaveQuoteText: ((String) -> Unit)? = null,
     onWordDoubleTap: ((String) -> Unit)? = null,
+    onAiExplainText: ((String) -> Unit)? = null,
     onDismissLookup: (() -> Unit)? = null,
     onLookupEudic: ((Boolean) -> Unit)? = null,
     onSaveLookupWord: (() -> Unit)? = null,
@@ -206,6 +207,7 @@ fun TranscriptPage(
                     onSaveWordText = onSaveWordText,
                     onSaveQuoteText = onSaveQuoteText,
                     onWordDoubleTap = onWordDoubleTap,
+                    onAiExplainText = onAiExplainText,
                     modifier = Modifier
                         .padding(top = 16.dp)
                         .padding(transcriptPadding),
@@ -251,6 +253,16 @@ fun TranscriptPage(
                 onClearDictionary = { onClearDictionary?.invoke() },
                 onSelectDictionary = { id -> onSelectDictionary?.invoke(id) },
                 onRemoveDictionary = { id -> onRemoveDictionary?.invoke(id) },
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+
+        // NSReader: AI-tool panel (long-press selection -> AI Explain).
+        if (uiState.aiToolSentence != null && viewModel != null) {
+            AiToolPanel(
+                sentence = uiState.aiToolSentence.orEmpty(),
+                onDismiss = { viewModel.closeAiTool() },
+                onSave = { answer -> viewModel.saveAiToolAnswer(answer) },
                 modifier = Modifier.matchParentSize(),
             )
         }
@@ -317,6 +329,8 @@ private fun TranscriptMessageEffect(viewModel: TranscriptViewModel?) {
     val alreadySavedMessage = stringResource(LR.string.learning_already_saved)
     val learningFailedMessage = stringResource(LR.string.learning_save_failed)
     val eudicUnavailableMessage = stringResource(LR.string.lookup_eudic_unavailable)
+    val aiToolSavedMessage = stringResource(LR.string.ai_tool_saved)
+    val exportFailedMessage = stringResource(LR.string.transcript_export_failed)
     val dictionaryImportedMessage = stringResource(LR.string.lookup_dictionary_imported)
     val dictionaryImportFailedMessage = stringResource(LR.string.lookup_dictionary_import_failed)
     LaunchedEffect(viewModel) {
@@ -348,6 +362,14 @@ private fun TranscriptMessageEffect(viewModel: TranscriptViewModel?) {
 
                 TranscriptMessage.EudicUnavailable -> {
                     Toast.makeText(context, eudicUnavailableMessage, Toast.LENGTH_SHORT).show()
+                }
+
+                TranscriptMessage.AiToolSaved -> {
+                    Toast.makeText(context, aiToolSavedMessage, Toast.LENGTH_SHORT).show()
+                }
+
+                TranscriptMessage.ExportFailed -> {
+                    Toast.makeText(context, exportFailedMessage, Toast.LENGTH_SHORT).show()
                 }
 
                 is TranscriptMessage.DictionaryImported -> {
@@ -383,6 +405,7 @@ private fun TranscriptContent(
     onSaveWordText: ((String) -> Unit)? = null,
     onSaveQuoteText: ((String) -> Unit)? = null,
     onWordDoubleTap: ((String) -> Unit)? = null,
+    onAiExplainText: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
     highlightState: HighlightState = HighlightState(),
     onEntryClick: ((TranscriptEntry, Int) -> Unit)? = null,
@@ -411,6 +434,7 @@ private fun TranscriptContent(
                     onSaveWordText = onSaveWordText,
                     onSaveQuoteText = onSaveQuoteText,
                     onWordDoubleTap = onWordDoubleTap,
+                    onAiExplainText = onAiExplainText,
                     modifier = modifier,
                 )
             }

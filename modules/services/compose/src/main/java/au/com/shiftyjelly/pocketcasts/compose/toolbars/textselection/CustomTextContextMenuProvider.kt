@@ -60,6 +60,7 @@ fun ProvideTextSelectionToolbar(
     onSaveWordText: ((String) -> Unit)? = null,
     onSaveQuoteText: ((String) -> Unit)? = null,
     onLookupText: ((String) -> Unit)? = null,
+    onAiExplainText: ((String) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val view = LocalView.current
@@ -69,6 +70,7 @@ fun ProvideTextSelectionToolbar(
     val latestOnSaveWordText = rememberUpdatedState(onSaveWordText)
     val latestOnSaveQuoteText = rememberUpdatedState(onSaveQuoteText)
     val latestOnLookupText = rememberUpdatedState(onLookupText)
+    val latestOnAiExplainText = rememberUpdatedState(onAiExplainText)
 
     // onGloballyPositioned may fire with the same LayoutCoordinates containing different positioning
     // data, so always trigger read observation when this is set.
@@ -85,6 +87,7 @@ fun ProvideTextSelectionToolbar(
             onSaveWordText = { latestOnSaveWordText.value?.invoke(it) },
             onSaveQuoteText = { latestOnSaveQuoteText.value?.invoke(it) },
             onLookupText = { latestOnLookupText.value?.invoke(it) },
+            onAiExplainText = { latestOnAiExplainText.value?.invoke(it) },
         )
     }
 
@@ -119,6 +122,7 @@ internal class CustomTextContextMenuProvider(
     private val onSaveWordText: ((String) -> Unit)? = null,
     private val onSaveQuoteText: ((String) -> Unit)? = null,
     private val onLookupText: ((String) -> Unit)? = null,
+    private val onAiExplainText: ((String) -> Unit)? = null,
 ) : TextContextMenuProvider {
     private val textHighlightReporter = TextHighlightReporter(onTextHighlighted)
 
@@ -176,6 +180,7 @@ internal class CustomTextContextMenuProvider(
             CustomMenuItemOption.SaveWord -> onSaveWordText?.invoke(copySelectedText(data, session))
             CustomMenuItemOption.SaveQuote -> onSaveQuoteText?.invoke(copySelectedText(data, session))
             CustomMenuItemOption.Lookup -> onLookupText?.invoke(copySelectedText(data, session))
+            CustomMenuItemOption.AiExplain -> onAiExplainText?.invoke(copySelectedText(data, session))
         }
     }
 

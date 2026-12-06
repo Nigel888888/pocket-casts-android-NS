@@ -145,6 +145,7 @@ class TranscriptFragment : BaseDialogFragment() {
                 onSaveWordText = viewModel::saveWordFromSelection,
                 onSaveQuoteText = viewModel::saveQuoteFromSelection,
                 onWordDoubleTap = viewModel::openWordLookup,
+                onAiExplainText = viewModel::openAiTool,
                 onDismissLookup = viewModel::closeWordLookup,
                 onLookupEudic = viewModel::lookupInEudic,
                 onSaveLookupWord = viewModel::saveLookupWord,

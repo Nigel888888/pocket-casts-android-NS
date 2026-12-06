@@ -476,6 +476,30 @@ class TranscriptViewModel @AssistedInject constructor(
         }
     }
 
+    /** NSReader: export the full transcript as plain text via the system share sheet. */
+    fun exportTranscriptText() {
+        val transcriptState = uiState.value.transcriptState as? TranscriptState.Loaded ?: return
+        val transcript = transcriptState.transcript as? Transcript.Text ?: return
+        viewModelScope.launch(Dispatchers.Default) {
+            val text = transcript.buildString()
+            if (text.isBlank()) return@launch
+            val episode = episodeManager.findByUuid(transcript.episodeUuid)
+            val title = episode?.title?.takeIf { it.isNotBlank() } ?: "transcript"
+            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(android.content.Intent.EXTRA_SUBJECT, title)
+                putExtra(android.content.Intent.EXTRA_TEXT, text)
+            }
+            val chooser = android.content.Intent.createChooser(intent, context.getString(LR.string.transcript_export))
+            chooser.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                context.startActivity(chooser)
+            } catch (_: Exception) {
+                _messages.send(TranscriptMessage.ExportFailed)
+            }
+        }
+    }
+
     fun createBookmarkFromSelection(selectedText: String) {
         val transcript = (uiState.value.transcriptState as? TranscriptState.Loaded)?.transcript as? Transcript.Text ?: return
         viewModelScope.launch {
@@ -605,6 +629,55 @@ class TranscriptViewModel @AssistedInject constructor(
             activeDictionaryId = dictionaryManager.activeDictionaryId,
         )
     }
+
+    // region NSReader: AI tool panel (long-press -> AI Explain)
+
+    /** Open the AI-tool panel for the selected transcript sentence. */
+    fun openAiTool(sentence: String) {
+        val trimmed = sentence.trim()
+        if (trimmed.isEmpty()) return
+        _uiState.update { it.copy(aiToolSentence = trimmed, lookupWord = null) }
+    }
+
+    fun closeAiTool() {
+        _uiState.update { it.copy(aiToolSentence = null) }
+    }
+
+    /**
+     * Save the sentence to Quotes and store the user-pasted AI-tool answer in its
+     * paraphrase field (shown as the AI explanation in the quote detail page).
+     */
+    fun saveAiToolAnswer(answer: String) {
+        val sentence = _uiState.value.aiToolSentence ?: return
+        val trimmedAnswer = answer.trim()
+        if (trimmedAnswer.isEmpty()) return
+        val uuid = episodeUuid.orEmpty()
+        viewModelScope.launch {
+            val episode = uuid.takeIf { it.isNotBlank() }?.let { episodeManager.findByUuid(it) }
+            // Reuse an existing quote with the same text, otherwise create one.
+            val result = learningManager.saveQuote(
+                text = sentence,
+                sourceEpisodeUuid = uuid,
+                sourcePodcastUuid = (episode?.podcastUuid ?: podcastUuid).orEmpty(),
+                sourceTitle = episode?.title.orEmpty(),
+            )
+            val quoteUuid = when (result) {
+                is SaveResult.Saved -> result.uuid
+                SaveResult.Failed -> {
+                    _messages.send(TranscriptMessage.LearningFailed)
+                    return@launch
+                }
+            }
+            val quote = learningManager.getQuote(quoteUuid)
+            if (quote != null) {
+                learningManager.updateQuote(quote.copy(aiParaphrase = trimmedAnswer))
+            }
+            _uiState.update { it.copy(aiToolSentence = null) }
+            _messages.send(TranscriptMessage.AiToolSaved)
+        }
+    }
+
+    // endregion
 
     /** Switch the active local dictionary and re-run the current lookup. */
     fun selectDictionary(id: String) {
@@ -843,6 +916,8 @@ sealed interface TranscriptMessage {
     data object AlreadySaved : TranscriptMessage
     data object LearningFailed : TranscriptMessage
     data object EudicUnavailable : TranscriptMessage
+    data object AiToolSaved : TranscriptMessage
+    data object ExportFailed : TranscriptMessage
     data class DictionaryImported(val count: Int) : TranscriptMessage
     data class DictionaryImportFailed(val reason: String) : TranscriptMessage
     data class OpenBookmarkEditor(val bookmarkUuid: String, val isNewBookmark: Boolean, val fromEpisode: Boolean) : TranscriptMessage
@@ -870,6 +945,8 @@ data class UiState(
     val playingEpisodeUuid: String? = null,
     /** NSReader: non-null when the word-lookup panel is open (double-tap on a word). */
     val lookupWord: String? = null,
+    /** NSReader: non-null when the AI-tool panel is open (long-press selection -> AI Explain). */
+    val aiToolSentence: String? = null,
 ) {
     // NSReader: generated transcripts are available to everyone; no paywall is shown.
     val isPaywallVisible get() = false

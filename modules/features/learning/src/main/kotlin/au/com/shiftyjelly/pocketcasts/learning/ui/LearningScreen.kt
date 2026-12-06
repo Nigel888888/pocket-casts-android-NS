@@ -32,6 +32,8 @@ import androidx.compose.material.TextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
@@ -220,23 +222,15 @@ private fun VocabularyList(
 
 @Composable
 private fun WordRow(item: VocabularyItem, onClick: () -> Unit) {
+    // NSReader: keep the list minimal — only the word itself. Definition/phonetic/source
+    // remain available in the detail page.
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(16.dp),
+            .padding(vertical = 14.dp, horizontal = 16.dp),
     ) {
         Text(item.word, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        if (item.phonetic.isNotBlank()) {
-            Text(item.phonetic, fontSize = 12.sp, color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f))
-        }
-        val meaning = item.definition.ifBlank { item.translation }
-        if (meaning.isNotBlank()) {
-            Text(meaning, fontSize = 14.sp, color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f))
-        }
-        if (item.sourceTitle.isNotBlank()) {
-            Text(item.sourceTitle, fontSize = 12.sp, color = MaterialTheme.colors.onSurface.copy(alpha = 0.5f))
-        }
     }
 }
 
@@ -267,20 +261,15 @@ private fun QuotesList(
 
 @Composable
 private fun QuoteRow(item: SavedQuote, onClick: () -> Unit) {
+    // NSReader: keep the list minimal — only the sentence itself. Translation/AI explanation/
+    // source remain available in the detail page.
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(16.dp),
+            .padding(vertical = 14.dp, horizontal = 16.dp),
     ) {
         Text(item.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-        val translation = item.aiTranslation.ifBlank { item.translation }
-        if (translation.isNotBlank()) {
-            Text(translation, fontSize = 13.sp, color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f))
-        }
-        if (item.sourceTitle.isNotBlank()) {
-            Text(item.sourceTitle, fontSize = 12.sp, color = MaterialTheme.colors.onSurface.copy(alpha = 0.5f))
-        }
     }
 }
 
@@ -292,6 +281,7 @@ private fun LookupPanel(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        var settingsExpanded by remember { mutableStateOf(false) }
         Text(stringResource(LR.string.learning_lookup), fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
 
@@ -351,59 +341,72 @@ private fun LookupPanel(
         }
 
         Spacer(Modifier.height(16.dp))
-        Text(stringResource(LR.string.lookup_mode_title), fontWeight = FontWeight.Bold)
-        listOf(
-            LookupMode.LOCAL_THEN_EUDIC to LR.string.lookup_mode_local_then_eudic,
-            LookupMode.EUDIC_PEEK to LR.string.lookup_mode_eudic_peek,
-            LookupMode.EUDIC_APP to LR.string.lookup_mode_eudic_app,
-            LookupMode.LOCAL_ONLY to LR.string.lookup_mode_local_only,
-        ).forEach { (mode, labelRes) ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().clickable { viewModel.setLookupMode(mode) }.padding(vertical = 6.dp),
-            ) {
-                RadioButton(selected = state.mode == mode, onClick = { viewModel.setLookupMode(mode) })
-                Text(stringResource(labelRes), fontSize = 14.sp)
-            }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().clickable { settingsExpanded = !settingsExpanded }.padding(vertical = 6.dp),
+        ) {
+            Text(stringResource(LR.string.lookup_settings_title), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Icon(
+                imageVector = if (settingsExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+            )
         }
 
-        Spacer(Modifier.height(16.dp))
-        Text(stringResource(LR.string.lookup_dictionary), fontWeight = FontWeight.Bold)
-        Text(
-            stringResource(LR.string.lookup_dictionary_status, state.entryCount),
-            fontSize = 13.sp,
-            color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
-            modifier = Modifier.padding(top = 4.dp),
-        )
-        if (state.dictionaries.isNotEmpty()) {
-            Text(stringResource(LR.string.lookup_select_dictionary), fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
-            state.dictionaries.forEach { dict ->
+        if (settingsExpanded) {
+            Text(stringResource(LR.string.lookup_mode_title), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+            listOf(
+                LookupMode.LOCAL_THEN_EUDIC to LR.string.lookup_mode_local_then_eudic,
+                LookupMode.EUDIC_PEEK to LR.string.lookup_mode_eudic_peek,
+                LookupMode.EUDIC_APP to LR.string.lookup_mode_eudic_app,
+                LookupMode.LOCAL_ONLY to LR.string.lookup_mode_local_only,
+            ).forEach { (mode, labelRes) ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().clickable { viewModel.selectDictionary(dict.id) }.padding(vertical = 6.dp),
+                    modifier = Modifier.fillMaxWidth().clickable { viewModel.setLookupMode(mode) }.padding(vertical = 6.dp),
                 ) {
-                    RadioButton(selected = dict.id == state.activeDictionaryId, onClick = { viewModel.selectDictionary(dict.id) })
-                    Text(dict.displayName, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { viewModel.removeDictionary(dict.id) }) {
-                        Icon(Icons.Filled.Close, contentDescription = stringResource(LR.string.lookup_remove_dictionary))
-                    }
+                    RadioButton(selected = state.mode == mode, onClick = { viewModel.setLookupMode(mode) })
+                    Text(stringResource(labelRes), fontSize = 14.sp)
                 }
             }
-        } else {
-            Text(stringResource(LR.string.lookup_no_dictionary), fontSize = 12.sp, color = MaterialTheme.colors.onSurface.copy(alpha = 0.5f), modifier = Modifier.padding(top = 4.dp))
-        }
-        Text(
-            stringResource(LR.string.lookup_dictionary_hint),
-            fontSize = 12.sp,
-            color = MaterialTheme.colors.onSurface.copy(alpha = 0.5f),
-            modifier = Modifier.padding(top = 4.dp),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            OutlinedButton(onClick = { onImportDictionary?.invoke() }, modifier = Modifier.weight(1f)) {
-                Text(stringResource(LR.string.lookup_import_dictionary))
+
+            Spacer(Modifier.height(16.dp))
+            Text(stringResource(LR.string.lookup_dictionary), fontWeight = FontWeight.Bold)
+            Text(
+                stringResource(LR.string.lookup_dictionary_status, state.entryCount),
+                fontSize = 13.sp,
+                color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            if (state.dictionaries.isNotEmpty()) {
+                Text(stringResource(LR.string.lookup_select_dictionary), fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+                state.dictionaries.forEach { dict ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().clickable { viewModel.selectDictionary(dict.id) }.padding(vertical = 6.dp),
+                    ) {
+                        RadioButton(selected = dict.id == state.activeDictionaryId, onClick = { viewModel.selectDictionary(dict.id) })
+                        Text(dict.displayName, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { viewModel.removeDictionary(dict.id) }) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(LR.string.lookup_remove_dictionary))
+                        }
+                    }
+                }
+            } else {
+                Text(stringResource(LR.string.lookup_no_dictionary), fontSize = 12.sp, color = MaterialTheme.colors.onSurface.copy(alpha = 0.5f), modifier = Modifier.padding(top = 4.dp))
             }
-            OutlinedButton(onClick = viewModel::clearDictionary, enabled = state.entryCount > 0, modifier = Modifier.weight(1f)) {
-                Text(stringResource(LR.string.lookup_clear_dictionary))
+            Text(
+                stringResource(LR.string.lookup_dictionary_hint),
+                fontSize = 12.sp,
+                color = MaterialTheme.colors.onSurface.copy(alpha = 0.5f),
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                OutlinedButton(onClick = { onImportDictionary?.invoke() }, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(LR.string.lookup_import_dictionary))
+                }
+                OutlinedButton(onClick = viewModel::clearDictionary, enabled = state.entryCount > 0, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(LR.string.lookup_clear_dictionary))
+                }
             }
         }
     }

@@ -76,8 +76,9 @@ internal fun TranscriptLines(
     onSaveWordText: ((String) -> Unit)? = null,
     onSaveQuoteText: ((String) -> Unit)? = null,
     onWordDoubleTap: ((String) -> Unit)? = null,
+    onAiExplainText: ((String) -> Unit)? = null,
 ) {
-    val customMenuItems = remember(onBookmarkText != null, onSaveWordText != null, onSaveQuoteText != null, onWordDoubleTap != null) {
+    val customMenuItems = remember(onBookmarkText != null, onSaveWordText != null, onSaveQuoteText != null, onWordDoubleTap != null, onAiExplainText != null) {
         buildList {
             // NSReader: long-press selection can look up the selected word in the local
             // dictionary / Eudic, opening the same lookup panel as double-tap.
@@ -92,6 +93,9 @@ internal fun TranscriptLines(
             }
             if (onSaveQuoteText != null) {
                 add(CustomMenuItemOption.SaveQuote)
+            }
+            if (onAiExplainText != null) {
+                add(CustomMenuItemOption.AiExplain)
             }
             // Only show the share option on older versions of Android, as the new versions
             // have a share feature built into the copy
@@ -113,6 +117,7 @@ internal fun TranscriptLines(
             onSaveWordText = onSaveWordText,
             onSaveQuoteText = onSaveQuoteText,
             onLookupText = onWordDoubleTap,
+            onAiExplainText = onAiExplainText,
         ) {
             SelectionContainer {
                 FadedLazyColumn(

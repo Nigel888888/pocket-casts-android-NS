@@ -8,6 +8,7 @@ enum class CustomMenuItemOption(val id: Int) {
     SaveWord(3),
     SaveQuote(4),
     Lookup(5),
+    AiExplain(6),
     ;
 
     val titleResource: Int
@@ -17,6 +18,7 @@ enum class CustomMenuItemOption(val id: Int) {
             SaveWord -> LR.string.learning_save_word
             SaveQuote -> LR.string.learning_save_quote
             Lookup -> LR.string.lookup_menu_lookup
+            AiExplain -> LR.string.lookup_menu_ai_explain
         }
     val order = id
 }
