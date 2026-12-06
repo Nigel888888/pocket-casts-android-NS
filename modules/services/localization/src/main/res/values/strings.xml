@@ -3130,7 +3130,7 @@
 
     <!-- NSReader transcript word lookup: local dictionary + Eudic -->
     <string name="lookup_local_meaning">Local meaning</string>
-    <string name="lookup_no_local_entry">No local dictionary entry. Try Eudic or import a dictionary.</string>
+    <string name="lookup_no_local_entry">No entry in the active dictionary. Try another dictionary or Eudic.</string>
     <string name="lookup_eudic_peek">Eudic popup</string>
     <string name="lookup_eudic_open">Open Eudic</string>
     <string name="lookup_mode_title">Lookup mode</string>
@@ -3140,11 +3140,11 @@
     <string name="lookup_mode_local_only">Local dictionary only</string>
     <string name="lookup_dictionary">Local dictionary</string>
     <string name="lookup_dictionary_status">%1$d entries loaded</string>
-    <string name="lookup_dictionary_hint">Import Eudic/Mdict .mdx dictionary files. Select the active dictionary below. Encrypted and LZO/zstd-compressed files are not supported.</string>
+    <string name="lookup_dictionary_hint">Six StarDict dictionaries are built in. Pick the active one below, or import your own .mdx dictionary. Encrypted and LZO/zstd-compressed files are not supported.</string>
     <string name="lookup_import_dictionary">Import .mdx</string>
     <string name="lookup_clear_dictionary">Clear all</string>
     <string name="lookup_select_dictionary">Active dictionary</string>
-    <string name="lookup_no_dictionary">No dictionary imported</string>
+    <string name="lookup_no_dictionary">No dictionary available</string>
     <string name="lookup_remove_dictionary">Remove</string>
     <string name="lookup_menu_lookup">Look up word</string>
     <string name="lookup_eudic_unavailable">Eudic is not installed</string>
@@ -3161,6 +3161,6 @@
     <string name="learning_lookup">Lookup</string>
     <string name="learning_lookup_hint">Enter a word to look up</string>
     <string name="learning_lookup_action">Look up</string>
-    <string name="learning_lookup_no_result">No local dictionary entry. Try importing an .mdx dictionary or use Eudic.</string>
+    <string name="learning_lookup_no_result">No entry in the active dictionary. Try another dictionary or use Eudic.</string>
     <string name="learning_add_to_words">Add to words</string>
 </resources>

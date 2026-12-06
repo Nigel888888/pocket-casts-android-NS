@@ -26,6 +26,12 @@ data class DictionaryEntry(
     val phonetic: String = "",
 )
 
+/** Common surface implemented by every local dictionary reader (StarDict or MDX). */
+internal interface LocalDict {
+    val entryCount: Int
+    fun lookup(word: String): DictionaryEntry?
+}
+
 /** Status of the currently active local dictionary. */
 data class DictionaryInfo(
     val isLoaded: Boolean,

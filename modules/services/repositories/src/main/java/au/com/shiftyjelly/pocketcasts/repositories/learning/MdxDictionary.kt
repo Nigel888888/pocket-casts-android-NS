@@ -30,8 +30,8 @@ internal class MdxDictionary private constructor(
     private val recordOffsets: LongArray,
     /** (compressedSize, compressionId) for each record block */
     private val recordBlocks: Array<IntArray>,
-) {
-    val entryCount: Int get() = keys.size
+) : LocalDict {
+    override val entryCount: Int get() = keys.size
 
     /** Rebind the parsed index to a new path (e.g. after a temp file is renamed into place). */
     internal fun rebased(newFile: File): MdxDictionary = MdxDictionary(
@@ -45,7 +45,7 @@ internal class MdxDictionary private constructor(
         recordBlocks = recordBlocks,
     )
 
-    fun lookup(word: String): DictionaryEntry? {
+    override fun lookup(word: String): DictionaryEntry? {
         val key = word.trim()
         val index = keyToIndex[key.lowercase()] ?: return null
         val record = recordAt(index) ?: return null
