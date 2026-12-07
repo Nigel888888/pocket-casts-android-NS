@@ -439,6 +439,10 @@ abstract class PodcastDao {
         return Completable.fromAction { updateSubscribedBlocking(subscribed, uuid) }
     }
 
+    // NSReader: persist artwork recovered from the RSS feed so every image call site can use it.
+    @Query("UPDATE podcasts SET thumbnail_url = :thumbnailUrl WHERE uuid = :uuid")
+    abstract suspend fun updateThumbnailUrl(uuid: String, thumbnailUrl: String)
+
     @Query("UPDATE podcasts SET start_from = :autoStartFrom, start_from_modified = :modified, sync_status = 0 WHERE uuid = :uuid")
     abstract suspend fun updateStartFrom(autoStartFrom: Int, uuid: String, modified: Date = Date())
 

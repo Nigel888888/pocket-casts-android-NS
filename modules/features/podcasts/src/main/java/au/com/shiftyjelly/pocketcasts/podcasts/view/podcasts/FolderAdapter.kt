@@ -210,18 +210,18 @@ class FolderAdapter(
             button?.contentDescription = contentDescription
             podcastCardView?.contentDescription = contentDescription
 
-            // Load image with custom listener to handle error state
+            // Pass the callbacks into the factory instead of replacing its listener: the factory
+            // owns the RSS -> CDN retry chain, and overriding it here used to kill that fallback.
             val imageRequest = imageRequestFactory
-                .create(podcast)
-                .newBuilder()
-                .listener(
-                    onSuccess = { _, _ ->
+                .create(
+                    podcast = podcast,
+                    onSuccess = {
                         if (!isListLayout) {
                             podcastTitle.hide()
                             podcastOverlay?.hide()
                         }
                     },
-                    onError = { _, _ ->
+                    onError = {
                         if (!isListLayout) {
                             // Show the fallback podcast title and artwork color
                             podcastTitle.show()
@@ -234,6 +234,7 @@ class FolderAdapter(
                         }
                     },
                 )
+                .newBuilder()
                 .target(podcastThumbnail)
                 .build()
 

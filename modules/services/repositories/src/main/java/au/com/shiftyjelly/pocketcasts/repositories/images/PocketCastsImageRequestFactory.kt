@@ -41,31 +41,37 @@ data class PocketCastsImageRequestFactory(
     fun createForPodcast(
         podcastUuid: String?,
         artworkUrl: String? = null,
+        fallbackUrls: List<String> = emptyList(),
         onSuccess: () -> Unit = {},
-    ) = create(RequestType.Podcast(podcastUuid, artworkUrl), onSuccess)
+        onError: (Throwable) -> Unit = {},
+    ) = create(RequestType.Podcast(podcastUuid, artworkUrl, fallbackUrls), onSuccess, onError)
 
     fun createForFileOrUrl(
         filePathOrUrl: String,
         onSuccess: () -> Unit = {},
-    ) = create(RequestType.FileOrUrl(filePathOrUrl), onSuccess)
+        onError: (Throwable) -> Unit = {},
+    ) = create(RequestType.FileOrUrl(filePathOrUrl), onSuccess, onError)
 
     fun create(
         podcast: PodcastEntity,
         onSuccess: () -> Unit = {},
-    ) = create(RequestType.Podcast(podcast.uuid, podcast.thumbnailUrl), onSuccess)
+        onError: (Throwable) -> Unit = {},
+    ) = create(RequestType.Podcast(podcast.uuid, podcast.thumbnailUrl), onSuccess, onError)
 
     fun create(
         episode: BaseEpisode,
         useEpisodeArtwork: Boolean,
         onSuccess: () -> Unit = {},
+        onError: (Throwable) -> Unit = {},
     ) = when (episode) {
-        is PodcastEpisodeEntity -> create(RequestType.PodcastEpisode(episode, useEpisodeArtwork), onSuccess)
-        is UserEpisodeEntity -> create(RequestType.UserEpisode(episode, useEpisodeArtwork), onSuccess)
+        is PodcastEpisodeEntity -> create(RequestType.PodcastEpisode(episode, useEpisodeArtwork), onSuccess, onError)
+        is UserEpisodeEntity -> create(RequestType.UserEpisode(episode, useEpisodeArtwork), onSuccess, onError)
     }
 
     private fun create(
         type: RequestType,
         onSuccess: () -> Unit,
+        onError: (Throwable) -> Unit,
     ) = ImageRequest.Builder(context)
         .data(type.data(context))
         .let { if (placeholderType == PlaceholderType.None) it else it.placeholder(placeholderId) }
@@ -77,7 +83,7 @@ data class PocketCastsImageRequestFactory(
             },
         )
         .let { if (actualSize != null) it.size(actualSize) else it }
-        .listener(type.listener(context, onSuccess))
+        .listener(type.listener(context, onSuccess, onError))
         .build()
 
     @get:DrawableRes private val placeholderId
@@ -86,21 +92,30 @@ data class PocketCastsImageRequestFactory(
             PlaceholderType.Large, PlaceholderType.Small -> if (isDarkTheme) IR.drawable.defaultartwork_dark else IR.drawable.defaultartwork
         }
 
-    private fun RequestType.data(context: Context) = when (this) {
-        is RequestType.Podcast -> data(context)
+    private fun RequestType.data(context: Context): Any = when (this) {
+        is RequestType.Podcast -> data(context).firstOrNull() ?: placeholderId
         is RequestType.PodcastEpisode -> data(context)
         is RequestType.UserEpisode -> data()
         is RequestType.FileOrUrl -> filePathOrUrl
     }
 
-    private fun RequestType.Podcast.data(context: Context): Any {
-        // NSReader: prefer the RSS/server-provided thumbnail URL (works for self-hosted and
-        // catalogue-external feeds that the static CDN has no artwork for). Fall back to the
-        // classic static CDN URL when no thumbnail is available.
-        val thumb = artworkUrl?.takeIf { it.isNotBlank() }
-        if (thumb != null) return thumb
-        return podcastUuid?.let { podcastArtworkUrl(context, it) } ?: placeholderId
+    /**
+     * NSReader: the static CDN is only the last resort. It is frequently unreachable on the user's
+     * network while the feed artwork URL is still reachable, so try the RSS/episode URL first and
+     * retry with the CDN only when that fails.
+     */
+    private fun RequestType.Podcast.urls(context: Context): List<String> = buildList {
+        artworkUrl?.takeIf { it.isNotBlank() }?.let(::add)
+        fallbackUrls.forEach { url ->
+            if (url.isNotBlank() && url !in this) add(url)
+        }
+        podcastUuid?.let { uuid ->
+            val cdnUrl = podcastArtworkUrl(context, uuid)
+            if (cdnUrl !in this) add(cdnUrl)
+        }
     }
+
+    private fun RequestType.Podcast.data(context: Context): List<String> = urls(context)
 
     private fun RequestType.PodcastEpisode.data(context: Context) = if (useEpisodeArtwork) {
         episode.imageUrl ?: EpisodeFileMetadata.artworkCacheFile(context, episode.uuid).takeIf(File::exists) ?: episode.podcastArtworkUrl(context)
@@ -135,23 +150,26 @@ data class PocketCastsImageRequestFactory(
         return PodcastImage.getArtworkUrl(size = actualSize, uuid = podcastUuid, isWearOS = Util.isWearOs(context))
     }
 
-    private fun RequestType.listener(context: Context, onSuccess: () -> Unit): ImageRequest.Listener? = when (this) {
-        is RequestType.PodcastEpisode -> RetryWithPodcastListener(episode.podcastArtworkUrl(context), onSuccess)
+    private fun RequestType.listener(
+        context: Context,
+        onSuccess: () -> Unit,
+        onError: (Throwable) -> Unit,
+    ): ImageRequest.Listener = when (this) {
+        is RequestType.PodcastEpisode -> RetryWithUrlsListener(
+            urls = listOf(episode.podcastArtworkUrl(context)),
+            onSuccess = onSuccess,
+            onError = onError,
+        )
 
-        is RequestType.Podcast -> {
-            // NSReader: if the RSS thumbnail fails, retry once with the static CDN URL.
-            val fallback = podcastUuid?.let { podcastArtworkUrl(context, it) }
-            if (fallback != null && artworkUrl?.takeIf { it.isNotBlank() } != null) {
-                RetryWithPodcastListener(fallback, onSuccess)
-            } else {
-                object : ImageRequest.Listener {
-                    override fun onSuccess(request: ImageRequest, result: SuccessResult) = onSuccess()
-                }
-            }
-        }
+        is RequestType.Podcast -> RetryWithUrlsListener(
+            urls = urls(context).drop(1),
+            onSuccess = onSuccess,
+            onError = onError,
+        )
 
         else -> object : ImageRequest.Listener {
             override fun onSuccess(request: ImageRequest, result: SuccessResult) = onSuccess()
+            override fun onError(request: ImageRequest, result: ErrorResult) = onError(result.throwable)
         }
     }
 
@@ -165,22 +183,37 @@ data class PocketCastsImageRequestFactory(
 fun ImageRequest.loadInto(view: ImageView) = context.imageLoader.enqueue(newBuilder().target(view).build())
 
 private sealed interface RequestType {
-    data class Podcast(val podcastUuid: String?, val artworkUrl: String? = null) : RequestType
+    data class Podcast(
+        val podcastUuid: String?,
+        val artworkUrl: String? = null,
+        val fallbackUrls: List<String> = emptyList(),
+    ) : RequestType
+
     data class PodcastEpisode(val episode: PodcastEpisodeEntity, val useEpisodeArtwork: Boolean) : RequestType
     data class UserEpisode(val episode: UserEpisodeEntity, val useEpisodeArtwork: Boolean) : RequestType
     data class FileOrUrl(val filePathOrUrl: String) : RequestType
 }
 
-private class RetryWithPodcastListener(
-    private val url: String,
+/**
+ * Tries each URL in order. The caller's error callback is invoked only after every candidate has
+ * failed, so callers can still show their own placeholder without breaking the retry chain.
+ */
+private class RetryWithUrlsListener(
+    private val urls: List<String>,
     private val onSuccess: () -> Unit,
+    private val onError: (Throwable) -> Unit,
 ) : ImageRequest.Listener {
     override fun onSuccess(request: ImageRequest, result: SuccessResult) = onSuccess()
 
     override fun onError(request: ImageRequest, result: ErrorResult) {
+        val nextUrl = urls.firstOrNull()
+        if (nextUrl == null) {
+            onError(result.throwable)
+            return
+        }
         val newRequest = request.newBuilder()
-            .data(url)
-            .listener(null)
+            .data(nextUrl)
+            .listener(RetryWithUrlsListener(urls.drop(1), onSuccess, onError))
             .build()
         request.context.imageLoader.enqueue(newRequest)
     }

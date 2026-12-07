@@ -11,6 +11,7 @@ import au.com.shiftyjelly.pocketcasts.podcasts.view.folders.SuggestedFoldersPopu
 import au.com.shiftyjelly.pocketcasts.preferences.Settings
 import au.com.shiftyjelly.pocketcasts.preferences.model.BadgeType
 import au.com.shiftyjelly.pocketcasts.repositories.ads.BlazeAdsManager
+import au.com.shiftyjelly.pocketcasts.repositories.images.FeedArtworkResolver
 import au.com.shiftyjelly.pocketcasts.repositories.notification.NotificationHelper
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.EpisodeManager
 import au.com.shiftyjelly.pocketcasts.repositories.podcast.FolderManager
@@ -34,6 +35,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -63,6 +67,7 @@ class PodcastsViewModel @AssistedInject constructor(
     private val suggestedFoldersPopupPolicy: SuggestedFoldersPopupPolicy,
     private val userManager: UserManager,
     private val notificationHelper: NotificationHelper,
+    private val feedArtworkResolver: FeedArtworkResolver,
     blazeAdsManager: BlazeAdsManager,
     @Assisted private val folderUuid: String?,
 ) : ViewModel() {
@@ -155,21 +160,21 @@ class PodcastsViewModel @AssistedInject constructor(
     }
 
     /**
-     * NSReader: for podcasts without a server thumbnail (external/self-hosted RSS feeds), use the
-     * newest episode's feed image as the podcast artwork. Written into a copy so the DAO entity is
-     * not mutated; the image request factory already prefers thumbnailUrl over the static CDN.
+     * NSReader: recover artwork from episode metadata or the RSS feed for podcasts that have no
+     * CDN thumbnail. Results are cached and persisted by [FeedArtworkResolver], so this only costs
+     * network access once per podcast. The copy keeps the DAO entity immutable.
      */
-    private suspend fun List<Podcast>.withFeedArtwork(): List<Podcast> = withContext(Dispatchers.IO) {
+    private suspend fun List<Podcast>.withFeedArtwork(): List<Podcast> = coroutineScope {
         map { podcast ->
-            if (podcast.thumbnailUrl.isNullOrBlank()) {
-                val imageUrl = episodeManager
-                    .findEpisodesByPodcastOrderedByPublishDate(podcast)
-                    .firstNotNullOfOrNull { it.imageUrl?.takeIf { url -> url.isNotBlank() } }
-                if (imageUrl != null) podcast.copy(thumbnailUrl = imageUrl) else podcast
-            } else {
-                podcast
+            async(Dispatchers.IO) {
+                if (podcast.thumbnailUrl.isNullOrBlank()) {
+                    val imageUrl = feedArtworkResolver.resolve(podcast)
+                    if (imageUrl != null) podcast.copy(thumbnailUrl = imageUrl) else podcast
+                } else {
+                    podcast
+                }
             }
-        }
+        }.awaitAll()
     }
 
     private fun buildUiState(
