@@ -93,7 +93,7 @@ class FeedArtworkResolver @Inject constructor(
         return try {
             http.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return null
-                val xml = response.body?.string().orEmpty()
+                val xml = response.body.string()
                 if (xml.isBlank()) return null
                 parseArtworkUrl(xml, url)
             }
