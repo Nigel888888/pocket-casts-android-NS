@@ -57,13 +57,16 @@ class FeedArtworkResolver @Inject constructor(
                 if (cachedWhileWaiting != null || memoryCache.containsKey(podcast.uuid)) {
                     cachedWhileWaiting
                 } else {
-                    val episodeImage = episodeManager
-                        .findEpisodesByPodcastOrderedByPublishDate(podcast)
-                        .firstNotNullOfOrNull { it.imageUrl?.takeIf({ value -> value.isNotBlank() }) }
-
-                    val artworkUrl = episodeImage ?: podcast.podcastUrl
+                    // Prefer the channel artwork from the RSS feed: an episode image from
+                    // show notes is often episode-specific. Fall back to it when the feed
+                    // cannot be fetched or has no channel image.
+                    val feedImage = podcast.podcastUrl
                         ?.takeIf({ value -> value.isNotBlank() })
                         ?.let(::fetchFromFeed)
+
+                    val artworkUrl = feedImage ?: episodeManager
+                        .findEpisodesByPodcastOrderedByPublishDate(podcast)
+                        .firstNotNullOfOrNull { it.imageUrl?.takeIf({ value -> value.isNotBlank() }) }
 
                     memoryCache[podcast.uuid] = artworkUrl
 
